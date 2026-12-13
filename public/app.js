@@ -305,27 +305,57 @@ els.input.focus();
 
 /* Voice input: mic dabao, bolo, alfaaz dabbe mein aa jayenge (Chrome). */
 (function initVoice() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR || !els.mic) { if (els.mic) els.mic.addEventListener('click', () => alert('Voice sirf Chrome browser mein chalti hai. Link Chrome mein kholo.')); return; }
-  const rec = new SR();
-  rec.lang = localStorage.getItem('voice_lang') || 'ur-PK';
-  rec.interimResults = true;
-  let listening = false;
-  rec.onresult = (e) => {
-    let text = '';
-    for (const r of e.results) text += r[0].transcript;
-    els.input.value = text;
-    els.input.dispatchEvent(new Event('input'));
-  };
-  rec.onend = () => { listening = false; els.mic.classList.remove('listening'); if (voiceMode && els.input.value.trim()) sendMessage(); };
-  rec.onerror = (e) => { listening = false; els.mic.classList.remove('listening');
-    if (e.error === 'not-allowed') alert('Mic ki ijazat nahi mili. Chrome mein Allow dabao.');
-    else if (e.error === 'language-not-supported') { rec.lang = 'en-US'; try { rec.start(); listening = true; els.mic.classList.add('listening'); } catch {} }
-  };
-  window.__stopRec = () => { try { rec.abort(); } catch {} listening = false; els.mic.classList.remove('listening'); };
-  els.mic.addEventListener('click', () => {
-    if (listening) { rec.stop(); return; }
-    try { rec.start(); listening = true; els.mic.classList.add('listening'); els.input.placeholder = 'Sun raha hoon, bolo...'; } catch {}
+  if (!els.mic) return;
+  let recorder = null, chunks = [], stream = null, silenceTimer = null, audioCtx = null;
+  function setStatus(t) { const s = $('callStatus'); if (s && voiceMode) s.textContent = t; els.input.placeholder = t; }
+  async function transcribe(blob) {
+    setStatus('Awaz samajh raha hoon...');
+    const data = await new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] || ''); r.readAsDataURL(blob); });
+    try {
+      const res = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: data, mime: blob.type || 'audio/webm' }) });
+      const out = await res.json().catch(() => ({}));
+      if (out.text) {
+        els.input.value = out.text;
+        els.input.dispatchEvent(new Event('input'));
+        setStatus('Sun raha hoon, bolo...');
+        if (voiceMode) sendMessage();
+      } else setStatus(out.error || 'Awaz samajh nahi aayi, dobara bolo.');
+    } catch { setStatus('Internet masla hai, dobara bolo.'); }
+  }
+  function stopRec() {
+    if (silenceTimer) { clearInterval(silenceTimer); silenceTimer = null; }
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    els.mic.classList.remove('listening');
+  }
+  window.__stopRec = () => { if (recorder) recorder.onstop = null; stopRec(); if (stream) stream.getTracks().forEach(t => t.stop()); };
+  els.mic.addEventListener('click', async () => {
+    if (recorder && recorder.state === 'recording') { stopRec(); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) { alert('Is browser mein mic nahi chalega. Chrome ya Edge mein link kholo.'); return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch { setStatus('Mic ki ijazat nahi mili. Allow dabao.'); alert('Mic ki ijazat nahi mili. Browser mein Allow dabao.'); return; }
+    chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => { stream.getTracks().forEach(t => t.stop()); const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }); if (blob.size > 1000) transcribe(blob); };
+    recorder.start();
+    els.mic.classList.add('listening');
+    setStatus('Sun raha hoon, bolo...');
+    /* Khamoshi par khud band: 1.6 sec chup = baat khatam */
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const src = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser(); analyser.fftSize = 512; src.connect(analyser);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      let quietSince = Date.now(), spoke = false;
+      silenceTimer = setInterval(() => {
+        analyser.getByteTimeDomainData(buf);
+        let level = 0; for (const v of buf) level = Math.max(level, Math.abs(v - 128));
+        if (level > 12) { spoke = true; quietSince = Date.now(); }
+        if (spoke && Date.now() - quietSince > 1600) stopRec();
+        if (!spoke && Date.now() - quietSince > 12000) stopRec();
+      }, 150);
+    } catch {}
   });
 })();
 
