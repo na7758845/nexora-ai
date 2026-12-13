@@ -1,6 +1,6 @@
 'use strict';
 /*
- * MUZAMMIL AHMED AI — Professional AI Chat Website
+ * MUZAMMIL AI — Professional AI Chat Website
  * Zero-dependency Node.js server (Node 18+).
  * API key sirf server par rehti hai (.env), browser mein kabhi nahi jati.
  */
@@ -41,7 +41,7 @@ const BASE_URL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.goo
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_BODY = 128 * 1024; // 128 KB
 const SYSTEM_PROMPT =
-  'You are MUZAMMIL AHMED AI, a helpful, professional AI assistant. ' +
+  'You are MUZAMMIL AI, a helpful, professional AI assistant. ' +
   'Reply in the same language the user writes in (Urdu, Roman Urdu, or English). ' +
   'Be clear, accurate and concise. Use simple formatting when it helps.';
 
@@ -144,14 +144,14 @@ function cleanMessages(input) {
 function demoReply(messages) {
   const last = messages[messages.length - 1].content.toLowerCase();
   if (/(salam|assalam|hello|hi\b|hey)/.test(last)) {
-    return 'Wa alaikum assalam! Main **MUZAMMIL AHMED AI** hoon. Abhi website **Demo Mode** mein chal rahi hai, kyunke `.env` file mein API key nahi di gayi.\n\nAsli AI jawab ke liye:\n1. `.env.example` ki copy bana kar naam `.env` rakhein\n2. Us mein `GEMINI_API_KEY=` ke aage apni free Gemini API key likhein (aistudio.google.com/apikey se milegi)\n3. Server band karke dobara `npm start` chalayein\n\nPhir main har sawal ka asli jawab dunga, InshaAllah.';
+    return 'Wa alaikum assalam! Main **MUZAMMIL AI** hoon. Abhi website **Demo Mode** mein chal rahi hai, kyunke `.env` file mein API key nahi di gayi.\n\nAsli AI jawab ke liye:\n1. `.env.example` ki copy bana kar naam `.env` rakhein\n2. Us mein `GEMINI_API_KEY=` ke aage apni free Gemini API key likhein (aistudio.google.com/apikey se milegi)\n3. Server band karke dobara `npm start` chalayein\n\nPhir main har sawal ka asli jawab dunga, InshaAllah.';
   }
   if (/(price|qeemat|kitne|package|plan)/.test(last)) {
     return 'Demo Mode mein main sirf website ka design aur chat system dikha sakta hoon. `.env` mein API key lagate hi main asli AI se jawab dena shuru kar dunga.';
   }
   return (
     'Aap ka sawal mil gaya: **"' + messages[messages.length - 1].content.slice(0, 200) + '"**\n\n' +
-    'Abhi **Demo Mode** on hai, is liye asli AI jawab nahi aa sakta. `.env` file mein apni API key daal kar server dobara chalayein, phir MUZAMMIL AHMED AI har sawal ka mukammal jawab dega.'
+    'Abhi **Demo Mode** on hai, is liye asli AI jawab nahi aa sakta. `.env` file mein apni API key daal kar server dobara chalayein, phir MUZAMMIL AI har sawal ka mukammal jawab dega.'
   );
 }
 
@@ -243,7 +243,7 @@ async function handleChat(req, res) {
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/health') {
-    return sendJson(res, 200, { ok: true, name: 'MUZAMMIL AHMED AI', mode: API_KEY ? 'live' : 'demo', model: MODEL });
+    return sendJson(res, 200, { ok: true, name: 'MUZAMMIL AI', mode: API_KEY ? 'live' : 'demo', model: MODEL });
   }
   if (url.pathname === '/api/chat') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
@@ -255,7 +255,7 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, () => {
   console.log('==================================================');
-  console.log('  MUZAMMIL AHMED AI chal raha hai:  http://localhost:' + PORT);
+  console.log('  MUZAMMIL AI chal raha hai:  http://localhost:' + PORT);
   console.log('  Mode: ' + (API_KEY ? 'LIVE (model: ' + MODEL + ')' : 'DEMO (.env mein API key nahi hai)'));
   console.log('==================================================');
 });

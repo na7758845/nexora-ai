@@ -10,5 +10,5 @@ module.exports = (req, res) => {
     }
   }
   const model = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.5-flash-lite').trim();
-  res.status(200).json({ ok: true, name: 'MUZAMMIL AHMED AI', mode: key ? 'live' : 'demo', model });
+  res.status(200).json({ ok: true, name: 'MUZAMMIL AI', mode: key ? 'live' : 'demo', model });
 };

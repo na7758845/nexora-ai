@@ -1,5 +1,5 @@
 'use strict';
-/* MUZAMMIL AHMED AI — frontend. Chat history isi browser ke localStorage mein rehti hai. */
+/* MUZAMMIL AI — frontend. Chat history isi browser ke localStorage mein rehti hai. */
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -166,8 +166,8 @@ $('clearBtn').addEventListener('click', () => {
 $('exportBtn').addEventListener('click', () => {
   const chat = activeChat();
   if (!chat || !chat.messages.length) { alert('Pehle koi chat kholein, phir Export karein.'); return; }
-  const text = 'MUZAMMIL AHMED AI Chat\n==============\n\n' +
-    chat.messages.map((m) => (m.role === 'user' ? 'You: ' : 'MUZAMMIL AHMED AI: ') + m.content).join('\n\n');
+  const text = 'MUZAMMIL AI Chat\n==============\n\n' +
+    chat.messages.map((m) => (m.role === 'user' ? 'You: ' : 'MUZAMMIL AI: ') + m.content).join('\n\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
   a.download = 'nexora-ai-chat.txt';

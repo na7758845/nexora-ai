@@ -1,5 +1,5 @@
 'use strict';
-/* Vercel serverless version of the MUZAMMIL AHMED AI chat API (same behaviour as server.js). */
+/* Vercel serverless version of the MUZAMMIL AI chat API (same behaviour as server.js). */
 /* Accept the key under common spellings too (e.g. Gemini_API_key), not only GEMINI_API_KEY. */
 function envKey() {
   for (const name of Object.keys(process.env)) {
@@ -15,7 +15,7 @@ const API_KEY = envKey();
 const MODEL = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.5-flash-lite').trim();
 const BASE_URL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
 const SYSTEM_PROMPT =
-  'You are MUZAMMIL AHMED AI, a helpful, professional AI assistant. ' +
+  'You are MUZAMMIL AI, a helpful, professional AI assistant. ' +
   'Reply in the same language the user writes in (Urdu, Roman Urdu, or English). ' +
   'Be clear, accurate and concise. Use simple formatting when it helps.';
 
@@ -36,7 +36,7 @@ function demoReply(messages) {
     'Aap ka sawal mil gaya: **"' + messages[messages.length - 1].content.slice(0, 200) + '"**\n\n' +
     'Abhi **Demo Mode** on hai, kyunke GEMINI_API_KEY nahi lagi. Vercel project ki ' +
     'Settings > Environment Variables mein apni free Gemini key daal kar dobara Deploy karein, ' +
-    'phir MUZAMMIL AHMED AI asli jawab degi.'
+    'phir MUZAMMIL AI asli jawab degi.'
   );
 }
 
