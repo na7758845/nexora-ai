@@ -1,1 +1,41 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","functions":{"api/chat.js":{"maxDuration":60}},"rewrites":[{"destination":"/public/index.html","source":"/"},{"destination":"/public/styles.css","source":"/styles.css"},{"destination":"/public/app.js","source":"/app.js"},{"destination":"/public/favicon.svg","source":"/favicon.svg"},{"destination":"/public/manifest.webmanifest","source":"/manifest.webmanifest"}]}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/chat.js": {
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    {
+      "destination": "/public/index.html",
+      "source": "/"
+    },
+    {
+      "destination": "/public/styles.css",
+      "source": "/styles.css"
+    },
+    {
+      "destination": "/public/app.js",
+      "source": "/app.js"
+    },
+    {
+      "destination": "/public/favicon.svg",
+      "source": "/favicon.svg"
+    },
+    {
+      "destination": "/public/manifest.webmanifest",
+      "source": "/manifest.webmanifest"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    }
+  ]
+}
