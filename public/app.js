@@ -17,6 +17,7 @@ let activeId = null; /* har dafa khulne par nayi chat, purani side wali patti me
 let aborter = null;
 let attachedImage = '';
 let voiceMode = false;
+let callMuted = false;
 
 function loadChats() {
   try {
@@ -277,7 +278,7 @@ async function sendMessage() {
     aborter = null;
     setBusy(false);
     chat.messages.push({ role: 'assistant', content: reply });
-    if (voiceMode && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(reply.replace(/[*#`]/g,'')); u.lang = /[\u0600-\u06FF]/.test(reply) ? 'ur-PK' : 'en-US'; speechSynthesis.speak(u); }
+    if (voiceMode && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(reply.replace(/[*#`]/g,'')); u.lang = /[\u0600-\u06FF]/.test(reply) ? 'ur-PK' : 'en-US'; u.onend = () => { if (voiceMode && !callMuted && els.mic) setTimeout(() => els.mic.click(), 400); }; speechSynthesis.speak(u); }
     saveChats(); renderMessages();
     els.input.focus();
   }
@@ -340,10 +341,22 @@ if (els.plus && els.file) {
 }
 /* Voice call button: bolo, jawab awaz mein suno */
 if (els.voice) els.voice.addEventListener('click', () => {
-  voiceMode = !voiceMode;
-  els.voice.classList.toggle('on', voiceMode);
-  if (!voiceMode && window.speechSynthesis) speechSynthesis.cancel();
-  if (voiceMode && els.mic) els.mic.click();
+  voiceMode = true; callMuted = false;
+  $('callScreen').hidden = false;
+  $('callStatus').textContent = 'Sun raha hoon, bolo...';
+  if (els.mic) els.mic.click();
+});
+$('callClose').addEventListener('click', () => {
+  voiceMode = false;
+  $('callScreen').hidden = true;
+  if (window.speechSynthesis) speechSynthesis.cancel();
+});
+$('callMute').addEventListener('click', (e) => {
+  callMuted = !callMuted;
+  e.currentTarget.classList.toggle('muted', callMuted);
+  $('callStatus').textContent = callMuted ? 'Mic band hai' : 'Sun raha hoon, bolo...';
+  if (callMuted && window.speechSynthesis) speechSynthesis.cancel();
+  if (!callMuted && voiceMode && els.mic) els.mic.click();
 });
 /* Sidebar menu prompts */
 document.querySelectorAll('.side-menu [data-prompt]').forEach((b) => b.addEventListener('click', () => { els.input.value = b.dataset.prompt; sendMessage(); }));
