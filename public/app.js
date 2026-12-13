@@ -573,10 +573,10 @@ function head(t,s){return `<div class="page-head"><button class="pbtn" onclick="
 window.addToLibrary=function(item){const lib=store.get('muz_library',[]);lib.unshift({id:uid(),date:Date.now(),folder:'',fav:false,...item});store.set('muz_library',lib.slice(0,200));};
 
 /* chat toolbar */
-$('tempChatBtn').onclick=()=>{window.__tempNext=true;activeId=null;renderMessages();renderHistory();$('modeNote').textContent='Temporary Chat ON — ye chat save nahi hogi.';els.input.focus();};
-$('webSearchBtn').onclick=()=>{promptMode=promptMode==='web'?'':'web';$('modeNote').textContent=promptMode?'Web Search mode ON (live web nahi — AI apni maloomat + source tajweez dega)':'';els.input.focus();};
-$('deepResearchBtn').onclick=()=>{promptMode=promptMode==='deep'?'':'deep';$('modeNote').textContent=promptMode?'Deep Research mode ON — report style jawab milega':'';els.input.focus();};
-$('shareChatBtn').onclick=async()=>{const c=activeChat();const text=c?c.messages.map(m=>(m.role==='user'?'You: ':'MUZAMMIL AI: ')+m.content).join('\n\n'):location.href;
+if($('tempChatBtn'))$('tempChatBtn').onclick=()=>{window.__tempNext=true;activeId=null;renderMessages();renderHistory();$('modeNote').textContent='Temporary Chat ON — ye chat save nahi hogi.';els.input.focus();};
+if($('webSearchBtn'))$('webSearchBtn').onclick=()=>{promptMode=promptMode==='web'?'':'web';$('modeNote').textContent=promptMode?'Web Search mode ON (live web nahi — AI apni maloomat + source tajweez dega)':'';els.input.focus();};
+if($('deepResearchBtn'))$('deepResearchBtn').onclick=()=>{promptMode=promptMode==='deep'?'':'deep';$('modeNote').textContent=promptMode?'Deep Research mode ON — report style jawab milega':'';els.input.focus();};
+if($('shareChatBtn'))$('shareChatBtn').onclick=async()=>{const c=activeChat();const text=c?c.messages.map(m=>(m.role==='user'?'You: ':'MUZAMMIL AI: ')+m.content).join('\n\n'):location.href;
   if(navigator.share)await navigator.share({title:'MUZAMMIL AI Chat',text}).catch(()=>{});else{await navigator.clipboard.writeText(text).catch(()=>{});alert('Chat copy ho gayi.');}};
 window.chatOptions=function(chat){
   const choice=prompt('Chat: '+chat.title+'\n\nNumber likho:\n1 Rename\n2 '+(chat.pinned?'Unpin':'Pin')+'\n3 Archive\n4 Delete\n5 Project mein daalo\n6 Export');
