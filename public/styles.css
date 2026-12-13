@@ -161,3 +161,23 @@ body{background:#212121;color:#ececec;font-family:ui-sans-system,-apple-system,"
 .msg.user .bubble{background:#2f2f2f;color:#ececec;border-radius:20px}
 .msg.assistant .bubble{background:transparent;color:#ececec}
 .hint{color:#8e8e8e}
+
+/* ChatGPT mobile jaisa andaz */
+body,.main,.topbar{background:#000}
+.sidebar{background:#1c1c1c}
+.side-menu{display:flex;flex-direction:column;gap:2px;margin:14px 0}
+.side-menu button{background:transparent;border:0;color:#ececec;text-align:left;font-size:17px;padding:11px 10px;border-radius:12px;cursor:pointer}
+.side-menu button:hover{background:#2f2f2f}
+.welcome{text-align:left;max-width:720px;margin:auto;padding:20px}
+.cards{display:flex;flex-direction:column;gap:4px}
+.card{background:transparent;border:0;padding:13px 8px;font-size:18px}
+.card:hover{background:#1c1c1c}
+.card strong{font-weight:500}
+.composer{background:#2f2f2f;border-radius:32px}
+#plusBtn{flex:0 0 44px;width:44px;height:44px;border:0;background:transparent;color:#ececec;font-size:28px;border-radius:50%;cursor:pointer}
+#voiceBtn{flex:0 0 46px;width:46px;height:46px;border:0;background:#ececec;color:#000;font-size:19px;border-radius:50%;cursor:pointer}
+#voiceBtn.on{background:#e11d48;color:#fff}
+.attach-preview{max-width:720px;margin:8px auto 0}
+.attach-preview img{max-height:110px;border-radius:14px}
+.top-new{background:#2f2f2f;color:#ececec;border:0;border-radius:999px;padding:9px 16px}
+.icon-btn{background:#2f2f2f;color:#ececec;border:0;border-radius:50%;width:44px;height:44px}

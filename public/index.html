@@ -25,7 +25,14 @@
 
     <button class="new-chat" id="newChatBtn" type="button">+ &nbsp;New Chat</button>
 
-    <div class="search-box">
+    <nav class="side-menu">
+      <button type="button" data-prompt="Mere liye ek khoobsurat tasveer ka khayal aur tafseeli prompt banao.">&#128444; Images</button>
+      <button type="button" id="libraryBtn">&#128218; Library</button>
+      <button type="button" id="customizeBtn">&#9881; Customize</button>
+      <button type="button" data-prompt="Mere naye project ke liye mukammal plan banao, pehle mujh se sawal poochho.">&#128193; Projects</button>
+      <button type="button" data-prompt="Aaj ke liye 5 dilchasp naye khayal aur ideas do.">&#10024; Explore</button>
+    </nav>
+<div class="search-box">
       <input id="searchInput" type="search" placeholder="Search chats..." aria-label="Search chats">
     </div>
 
@@ -82,13 +89,17 @@
 
     <footer class="composer-area">
       <div class="composer">
+        <button id="plusBtn" type="button" aria-label="Photo ya file bhejo" title="Photo bhejo">+</button>
+        <input id="fileInput" type="file" accept="image/*" hidden>
         <textarea id="input" rows="1" maxlength="8000"
-          placeholder="MUZAMMIL AI se kuch poochho... (Enter = bhejo, Shift+Enter = nayi line)"></textarea>
+          placeholder="Ask MUZAMMIL AI"></textarea>
         <button id="langBtn" type="button" aria-label="Voice language" title="Urdu / English">UR</button>
         <button id="micBtn" type="button" aria-label="Voice se bolo" title="Voice se bolo">&#127908;</button>
         <button id="sendBtn" type="button" aria-label="Send">&#10148;</button>
+        <button id="voiceBtn" type="button" aria-label="Voice call" title="Voice call">&#128222;</button>
         <button id="stopBtn" type="button" class="hidden" aria-label="Stop">&#9632;</button>
       </div>
+      <div id="attachPreview" class="attach-preview hidden"></div>
       <div class="hint">MUZAMMIL AI ghalti kar sakta hai. Zaroori maloomat khud bhi check kar lein.</div>
     </footer>
   </main>

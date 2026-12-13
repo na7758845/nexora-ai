@@ -26,7 +26,7 @@ function cleanMessages(input) {
     if (!m || typeof m.content !== 'string') continue;
     const role = m.role === 'assistant' ? 'assistant' : 'user';
     const content = m.content.trim().slice(0, 8000);
-    if (content) out.push({ role, content });
+    if (content) out.push(m.image && typeof m.image === 'string' && m.image.startsWith('data:image/') ? { role, content: [{ type: 'text', text: content }, { type: 'image_url', image_url: { url: m.image.slice(0, 4000000) } }] } : { role, content });
   }
   return out.length && out[out.length - 1].role === 'user' ? out : null;
 }

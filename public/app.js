@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const els = {
   sidebar: $('sidebar'), overlay: $('overlay'), history: $('history'),
   welcome: $('welcome'), messages: $('messages'), chatWrap: $('chatWrap'),
-  input: $('input'), send: $('sendBtn'), stop: $('stopBtn'), mic: $('micBtn'), lang: $('langBtn'),
+  input: $('input'), send: $('sendBtn'), stop: $('stopBtn'), mic: $('micBtn'), lang: $('langBtn'), plus: $('plusBtn'), file: $('fileInput'), voice: $('voiceBtn'), preview: $('attachPreview'),
   search: $('searchInput'), statusDot: $('statusDot'), statusText: $('statusText'),
   modeLabel: $('modeLabel'),
 };
@@ -15,6 +15,8 @@ const THEME_KEY = 'nexora_theme';
 let chats = loadChats();
 let activeId = chats.length ? chats[0].id : null;
 let aborter = null;
+let attachedImage = '';
+let voiceMode = false;
 
 function loadChats() {
   try {
@@ -202,8 +204,9 @@ function setBusy(busy) {
 }
 
 async function sendMessage() {
-  const text = els.input.value.trim();
+  const text = els.input.value.trim() || (attachedImage ? 'Is tasveer ko dekho aur batao is mein kya hai.' : '');
   if (!text || aborter) return;
+  const img = attachedImage; attachedImage = ''; if (els.preview) { els.preview.innerHTML=''; els.preview.classList.add('hidden'); }
   els.input.value = '';
   autoGrow();
 
@@ -213,7 +216,7 @@ async function sendMessage() {
     chats.unshift(chat);
     activeId = chat.id;
   }
-  chat.messages.push({ role: 'user', content: text });
+  chat.messages.push(img ? { role: 'user', content: text, image: img } : { role: 'user', content: text });
   if (!chat.title || chat.title === 'New Chat') chat.title = text.slice(0, 42);
   saveChats(); renderHistory(); renderMessages();
 
@@ -273,6 +276,7 @@ async function sendMessage() {
     aborter = null;
     setBusy(false);
     chat.messages.push({ role: 'assistant', content: reply });
+    if (voiceMode && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(reply.replace(/[*#`]/g,'')); u.lang = (localStorage.getItem('voice_lang') || 'ur-PK'); speechSynthesis.speak(u); }
     saveChats(); renderMessages();
     els.input.focus();
   }
@@ -321,3 +325,26 @@ els.input.focus();
     try { rec.start(); listening = true; els.mic.classList.add('listening'); } catch {}
   });
 })();
+
+/* Plus: photo bhejo */
+if (els.plus && els.file) {
+  els.plus.addEventListener('click', () => els.file.click());
+  els.file.addEventListener('change', () => {
+    const f = els.file.files && els.file.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { attachedImage = String(r.result || ''); els.preview.innerHTML = '<img alt="Photo" src="' + attachedImage + '">'; els.preview.classList.remove('hidden'); els.input.focus(); };
+    r.readAsDataURL(f);
+  });
+}
+/* Voice call button: bolo, jawab awaz mein suno */
+if (els.voice) els.voice.addEventListener('click', () => {
+  voiceMode = !voiceMode;
+  els.voice.classList.toggle('on', voiceMode);
+  if (!voiceMode && window.speechSynthesis) speechSynthesis.cancel();
+  if (voiceMode && els.mic) els.mic.click();
+});
+/* Sidebar menu prompts */
+document.querySelectorAll('.side-menu [data-prompt]').forEach((b) => b.addEventListener('click', () => { els.input.value = b.dataset.prompt; sendMessage(); }));
+const libBtn = $('libraryBtn'); if (libBtn) libBtn.addEventListener('click', () => { const e = $('exportBtn'); if (e) e.click(); });
+const cusBtn = $('customizeBtn'); if (cusBtn) cusBtn.addEventListener('click', () => { const t = $('themeBtn'); if (t) t.click(); });
