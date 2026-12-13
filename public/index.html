@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>NEXORA AI — Professional AI Chat</title>
+<meta name="description" content="NEXORA AI — a fast, professional AI chat website. Ask anything in Urdu, Roman Urdu or English.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <div class="overlay" id="overlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo">N</div>
+      <div>
+        <div class="brand-name">NEXORA <span>AI</span></div>
+        <div class="brand-sub">Professional AI Chat</div>
+      </div>
+    </div>
+
+    <button class="new-chat" id="newChatBtn" type="button">+ &nbsp;New Chat</button>
+
+    <div class="search-box">
+      <input id="searchInput" type="search" placeholder="Search chats..." aria-label="Search chats">
+    </div>
+
+    <div class="history-label">Chat History</div>
+    <nav class="history" id="history"></nav>
+
+    <div class="sidebar-footer">
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Checking...</span></div>
+      <div class="footer-btns">
+        <button id="themeBtn" type="button" title="Light / Dark">Theme</button>
+        <button id="exportBtn" type="button" title="Download this chat">Export</button>
+        <button id="clearBtn" type="button" title="Delete all chats">Clear All</button>
+      </div>
+      <div class="made-by">Made by Muzammil Ahmed</div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Menu">&#9776;</button>
+      <div class="top-title">
+        <strong>NEXORA AI</strong>
+        <small id="modeLabel">AI Assistant</small>
+      </div>
+      <button class="top-new" id="topNewBtn" type="button">+ New</button>
+    </header>
+
+    <section class="chat-wrap" id="chatWrap">
+      <div class="welcome" id="welcome">
+        <div class="hero-logo">N</div>
+        <h1>Assalam-o-Alaikum, main <span class="grad">NEXORA AI</span> hoon</h1>
+        <p>Urdu, Roman Urdu ya English — jis zuban mein chaho, sawal poochho.<br>
+           Likhna, seekhna, business, coding, har kaam mein madad milegi.</p>
+
+        <div class="cards">
+          <button class="card" data-prompt="Mujhe ek professional business plan banane mein madad karo. Pehle mujh se zaroori sawal poochho.">
+            <strong>Business Plan</strong><small>Apne karobar ke liye mukammal plan</small>
+          </button>
+          <button class="card" data-prompt="Mujhe English seekhne ka 30 din ka asaan plan do, rozana 30 minute ke hisaab se.">
+            <strong>Seekhna</strong><small>English, coding ya koi bhi skill</small>
+          </button>
+          <button class="card" data-prompt="Facebook page ke liye 5 motivational post ideas do, Urdu caption ke saath.">
+            <strong>Social Media</strong><small>Posts, captions aur ideas</small>
+          </button>
+          <button class="card" data-prompt="Ek professional website banane ke steps asaan zuban mein samjhao.">
+            <strong>Website / Coding</strong><small>Code aur website ki madad</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="messages" id="messages"></div>
+    </section>
+
+    <footer class="composer-area">
+      <div class="composer">
+        <textarea id="input" rows="1" maxlength="8000"
+          placeholder="NEXORA AI se kuch poochho... (Enter = bhejo, Shift+Enter = nayi line)"></textarea>
+        <button id="sendBtn" type="button" aria-label="Send">&#10148;</button>
+        <button id="stopBtn" type="button" class="hidden" aria-label="Stop">&#9632;</button>
+      </div>
+      <div class="hint">NEXORA AI ghalti kar sakta hai. Zaroori maloomat khud bhi check kar lein.</div>
+    </footer>
+  </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

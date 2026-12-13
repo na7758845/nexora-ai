@@ -1,0 +1,298 @@
+'use strict';
+/* NEXORA AI — frontend. Chat history isi browser ke localStorage mein rehti hai. */
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  sidebar: $('sidebar'), overlay: $('overlay'), history: $('history'),
+  welcome: $('welcome'), messages: $('messages'), chatWrap: $('chatWrap'),
+  input: $('input'), send: $('sendBtn'), stop: $('stopBtn'),
+  search: $('searchInput'), statusDot: $('statusDot'), statusText: $('statusText'),
+  modeLabel: $('modeLabel'),
+};
+
+const STORE_KEY = 'nexora_chats_v1';
+const THEME_KEY = 'nexora_theme';
+let chats = loadChats();
+let activeId = chats.length ? chats[0].id : null;
+let aborter = null;
+
+function loadChats() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((c) => c && c.id && Array.isArray(c.messages)) : [];
+  } catch { return []; }
+}
+function saveChats() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(chats.slice(0, 100))); } catch { /* storage full */ }
+}
+function activeChat() { return chats.find((c) => c.id === activeId) || null; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+// ---------- theme ----------
+if (localStorage.getItem(THEME_KEY) === 'light') document.body.classList.add('light');
+$('themeBtn').addEventListener('click', () => {
+  document.body.classList.toggle('light');
+  localStorage.setItem(THEME_KEY, document.body.classList.contains('light') ? 'light' : 'dark');
+});
+
+// ---------- sidebar (mobile) ----------
+function closeSidebar() { els.sidebar.classList.remove('open'); els.overlay.classList.remove('show'); }
+$('menuBtn').addEventListener('click', () => { els.sidebar.classList.add('open'); els.overlay.classList.add('show'); });
+els.overlay.addEventListener('click', closeSidebar);
+
+// ---------- rendering ----------
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+// Chhota sa safe markdown: code block, bold, inline code, list, line break
+function renderMarkdown(text) {
+  const blocks = [];
+  let html = escapeHtml(text).replace(/```[a-zA-Z]*\n?([\s\S]*?)```/g, (_, code) => {
+    blocks.push('<pre><code>' + code.replace(/\n$/, '') + '</code></pre>');
+    return '\u0001' + (blocks.length - 1) + '\u0001';
+  });
+  html = html
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+  const lines = html.split('\n');
+  let out = '', inList = false;
+  for (const line of lines) {
+    const li = line.match(/^\s*(?:[-*]|\d+[.)])\s+(.*)$/);
+    if (li) {
+      if (!inList) { out += '<ul>'; inList = true; }
+      out += '<li>' + li[1] + '</li>';
+    } else {
+      if (inList) { out += '</ul>'; inList = false; }
+      if (line.trim()) out += '<p>' + line + '</p>';
+    }
+  }
+  if (inList) out += '</ul>';
+  return out.replace(/\u0001(\d+)\u0001/g, (_, i) => blocks[Number(i)] || '');
+}
+
+function scrollBottom() { els.chatWrap.scrollTop = els.chatWrap.scrollHeight; }
+
+function messageEl(role, content) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + role;
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.textContent = role === 'user' ? 'You'.slice(0, 1) : 'N';
+  const col = document.createElement('div');
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = content ? renderMarkdown(content) : '<span class="typing"><i></i><i></i><i></i></span>';
+  col.appendChild(bubble);
+  if (role === 'assistant' && content) {
+    const actions = document.createElement('div');
+    actions.className = 'msg-actions';
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.textContent = 'Copy';
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(content); copy.textContent = 'Copied'; }
+      catch { copy.textContent = 'Copy nahi hua'; }
+      setTimeout(() => { copy.textContent = 'Copy'; }, 1600);
+    });
+    actions.appendChild(copy);
+    col.appendChild(actions);
+  }
+  wrap.append(avatar, col);
+  return { wrap, bubble };
+}
+
+function renderMessages() {
+  const chat = activeChat();
+  els.messages.innerHTML = '';
+  const has = chat && chat.messages.length > 0;
+  els.welcome.classList.toggle('hidden', !!has);
+  if (has) {
+    for (const m of chat.messages) els.messages.appendChild(messageEl(m.role, m.content).wrap);
+  }
+  scrollBottom();
+}
+
+function renderHistory() {
+  const q = els.search.value.trim().toLowerCase();
+  els.history.innerHTML = '';
+  const visible = chats.filter((c) => !q || c.title.toLowerCase().includes(q));
+  if (!visible.length) {
+    els.history.innerHTML = '<div class="history-empty">Abhi koi chat nahi hai.<br>Neeche sawal likh kar pehli chat shuru karein.</div>';
+    return;
+  }
+  for (const chat of visible) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'history-item' + (chat.id === activeId ? ' active' : '');
+    const title = document.createElement('span');
+    title.className = 't';
+    title.textContent = chat.title || 'New Chat';
+    const del = document.createElement('span');
+    del.className = 'del';
+    del.textContent = '×';
+    del.title = 'Delete chat';
+    del.addEventListener('click', (e) => {
+      e.stopPropagation();
+      chats = chats.filter((c) => c.id !== chat.id);
+      if (activeId === chat.id) activeId = chats.length ? chats[0].id : null;
+      saveChats(); renderHistory(); renderMessages();
+    });
+    btn.append(title, del);
+    btn.addEventListener('click', () => {
+      activeId = chat.id;
+      renderHistory(); renderMessages(); closeSidebar();
+    });
+    els.history.appendChild(btn);
+  }
+}
+els.search.addEventListener('input', renderHistory);
+
+// ---------- chat actions ----------
+function newChat() {
+  activeId = null;
+  renderHistory(); renderMessages(); closeSidebar();
+  els.input.focus();
+}
+$('newChatBtn').addEventListener('click', newChat);
+$('topNewBtn').addEventListener('click', newChat);
+
+$('clearBtn').addEventListener('click', () => {
+  if (!chats.length) return;
+  if (!confirm('Saari chats delete kar dein? Ye wapas nahi aayengi.')) return;
+  chats = []; activeId = null;
+  saveChats(); renderHistory(); renderMessages();
+});
+
+$('exportBtn').addEventListener('click', () => {
+  const chat = activeChat();
+  if (!chat || !chat.messages.length) { alert('Pehle koi chat kholein, phir Export karein.'); return; }
+  const text = 'NEXORA AI Chat\n==============\n\n' +
+    chat.messages.map((m) => (m.role === 'user' ? 'You: ' : 'NEXORA AI: ') + m.content).join('\n\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  a.download = 'nexora-ai-chat.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+document.querySelectorAll('.card').forEach((card) => {
+  card.addEventListener('click', () => {
+    els.input.value = card.dataset.prompt;
+    autoGrow();
+    sendMessage();
+  });
+});
+
+// ---------- composer ----------
+function autoGrow() {
+  els.input.style.height = 'auto';
+  els.input.style.height = Math.min(els.input.scrollHeight, 170) + 'px';
+}
+els.input.addEventListener('input', autoGrow);
+els.input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+els.send.addEventListener('click', sendMessage);
+els.stop.addEventListener('click', () => { if (aborter) aborter.abort(); });
+
+function setBusy(busy) {
+  els.send.classList.toggle('hidden', busy);
+  els.stop.classList.toggle('hidden', !busy);
+  els.input.disabled = busy;
+}
+
+async function sendMessage() {
+  const text = els.input.value.trim();
+  if (!text || aborter) return;
+  els.input.value = '';
+  autoGrow();
+
+  let chat = activeChat();
+  if (!chat) {
+    chat = { id: uid(), title: text.slice(0, 42), messages: [], createdAt: Date.now() };
+    chats.unshift(chat);
+    activeId = chat.id;
+  }
+  chat.messages.push({ role: 'user', content: text });
+  if (!chat.title || chat.title === 'New Chat') chat.title = text.slice(0, 42);
+  saveChats(); renderHistory(); renderMessages();
+
+  const { wrap, bubble } = messageEl('assistant', '');
+  els.messages.appendChild(wrap);
+  scrollBottom();
+  setBusy(true);
+  aborter = new AbortController();
+  let reply = '';
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: chat.messages.slice(-20) }),
+      signal: aborter.signal,
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Server se jawab nahi aaya.');
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const payload = trimmed.slice(5).trim();
+        if (payload === '[DONE]') continue;
+        try {
+          const json = JSON.parse(payload);
+          if (json.error) throw new Error(json.error);
+          if (json.delta) {
+            reply += json.delta;
+            bubble.innerHTML = renderMarkdown(reply);
+            scrollBottom();
+          }
+        } catch (err) {
+          if (err.message && !/JSON|Unexpected/.test(err.message)) throw err;
+        }
+      }
+    }
+    if (!reply.trim()) reply = 'Jawab khaali aaya. Dobara koshish karein.';
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      reply = reply.trim() ? reply + '\n\n*(Rok diya gaya)*' : '*(Rok diya gaya)*';
+    } else {
+      reply = 'Maafi, masla aa gaya: ' + err.message;
+    }
+  } finally {
+    aborter = null;
+    setBusy(false);
+    chat.messages.push({ role: 'assistant', content: reply });
+    saveChats(); renderMessages();
+    els.input.focus();
+  }
+}
+
+// ---------- status ----------
+fetch('/api/health')
+  .then((r) => r.json())
+  .then((data) => {
+    if (data.mode === 'live') {
+      els.statusDot.classList.add('live');
+      els.statusText.textContent = 'Live — ' + data.model;
+      els.modeLabel.textContent = 'AI Assistant · Live';
+    } else {
+      els.statusText.textContent = 'Demo Mode (API key nahi lagi)';
+      els.modeLabel.textContent = 'AI Assistant · Demo Mode';
+    }
+  })
+  .catch(() => { els.statusText.textContent = 'Server se rabta nahi'; });
+
+renderHistory();
+renderMessages();
+els.input.focus();
