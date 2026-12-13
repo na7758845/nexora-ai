@@ -205,6 +205,23 @@ function setBusy(busy) {
   els.input.disabled = busy;
 }
 
+let spokenUpTo = 0;
+function speakText(text, onend) {
+  if (!window.speechSynthesis) { if (onend) onend(); return; }
+  const clean = text.replace(/[*#`_>]/g, '').trim();
+  if (!clean) { if (onend) onend(); return; }
+  const u = new SpeechSynthesisUtterance(clean);
+  const isUrdu = /[\u0600-\u06FF]/.test(clean);
+  u.lang = isUrdu ? 'ur-PK' : 'en-US';
+  localStorage.setItem('voice_lang', u.lang);
+  const voices = speechSynthesis.getVoices();
+  const v = voices.find(x => x.lang && x.lang.toLowerCase().startsWith(isUrdu ? 'ur' : 'en'))
+    || (isUrdu ? voices.find(x => x.lang && x.lang.toLowerCase().startsWith('hi')) : null);
+  if (v) u.voice = v;
+  u.rate = 0.95; u.pitch = 1;
+  if (onend) u.onend = onend;
+  speechSynthesis.speak(u);
+}
 async function sendMessage() {
   const text = els.input.value.trim() || (attachedImage ? 'Is tasveer ko dekho aur batao is mein kya hai.' : '');
   if (!text || aborter) return;
@@ -240,6 +257,8 @@ async function sendMessage() {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error || 'Server se jawab nahi aaya.');
     }
+    spokenUpTo = 0;
+    if (voiceMode) { const s = $('callStatus'); if (s) s.textContent = 'Soch raha hoon...'; }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -259,6 +278,11 @@ async function sendMessage() {
           if (json.error) throw new Error(json.error);
           if (json.delta) {
             reply += json.delta;
+            if (voiceMode) {
+              const rest = reply.slice(spokenUpTo);
+              const m = rest.match(/^[^.!?۔\n]+[.!?۔]/);
+              if (m) { spokenUpTo += m[0].length; speakText(m[0]); }
+            }
             bubble.innerHTML = renderMarkdown(reply);
             scrollBottom();
           }
@@ -278,7 +302,12 @@ async function sendMessage() {
     aborter = null;
     setBusy(false);
     chat.messages.push({ role: 'assistant', content: reply });
-    if (voiceMode && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(reply.replace(/[*#`]/g,'')); u.lang = /[\u0600-\u06FF]/.test(reply) ? 'ur-PK' : 'en-US'; localStorage.setItem('voice_lang', u.lang); u.onend = () => { if (voiceMode && !callMuted && els.mic) setTimeout(() => els.mic.click(), 400); }; speechSynthesis.speak(u); }
+    if (voiceMode && window.speechSynthesis) {
+      const rest = reply.slice(spokenUpTo);
+      const done = () => { if (voiceMode && !callMuted && els.mic) setTimeout(() => els.mic.click(), 250); };
+      if (rest.trim()) speakText(rest, done); else if (!speechSynthesis.speaking && !speechSynthesis.pending) done();
+      else { const iv = setInterval(() => { if (!speechSynthesis.speaking && !speechSynthesis.pending) { clearInterval(iv); done(); } }, 300); }
+    }
     saveChats(); renderMessages();
     els.input.focus();
   }
@@ -313,7 +342,7 @@ els.input.focus();
   rec.lang = localStorage.getItem('voice_lang') || 'ur-PK';
   rec.interimResults = true;
   let listening=false;
-  rec.onresult=(e)=>{let text='';for(const r of e.results)text+=r[0].transcript;els.input.value=text;els.input.dispatchEvent(new Event('input'));};
+  rec.onresult=(e)=>{let text='';let final=false;for(const r of e.results){text+=r[0].transcript;if(r.isFinal)final=true;}els.input.value=text;els.input.dispatchEvent(new Event('input'));if(final&&voiceMode){try{rec.stop();}catch{}}};
   rec.onend=()=>{listening=false;els.mic.classList.remove('listening');if(voiceMode&&els.input.value.trim())sendMessage();};
   rec.onerror=(e)=>{listening=false;els.mic.classList.remove('listening');
     if(e.error==='not-allowed'||e.error==='service-not-allowed'){setStatus('Mic ki ijazat nahi mili. Allow dabao.');}
