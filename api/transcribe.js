@@ -18,7 +18,7 @@ module.exports=async(req,res)=>{
     });
     const data=await r.json().catch(()=>({}));
     if(!r.ok){console.error('transcribe error',r.status,JSON.stringify(data).slice(0,300));return res.status(502).json({error:'Awaz samajh nahi aayi, dobara bolo.'});}
-    const text=(((data.candidates||[])[0]||{}).content||{}).parts?.map(p=>p.text||'').join('').trim()||'';
+    const parts=(((data.candidates||[])[0]||{}).content||{}).parts||[]; const text=parts.map(p=>p.text||'').join('').trim();
     return res.status(200).json({text});
   }catch(e){console.error(e);return res.status(502).json({error:'Awaz samajh nahi aayi, dobara bolo.'});}
 };

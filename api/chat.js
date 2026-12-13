@@ -49,7 +49,7 @@ async function transcribe(req,res,body){
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':API_KEY},body:JSON.stringify({contents:[{parts:[{text:'Transcribe this audio exactly in the language spoken. Urdu speech = Urdu script. English speech = English. Roman Urdu speech = Roman Urdu. Reply with only the transcription.'},{inline_data:{mime_type:mime,data:audio}}]}],generationConfig:{temperature:0}})});
     const data=await r.json().catch(()=>({}));
     if(!r.ok){console.error('transcribe',r.status,JSON.stringify(data).slice(0,300));return res.status(502).json({error:'Awaz samajh nahi aayi, dobara bolo.'});}
-    const text=(((data.candidates||[])[0]||{}).content||{}).parts?.map(p=>p.text||'').join('').trim()||'';
+    const parts=(((data.candidates||[])[0]||{}).content||{}).parts||[]; const text=parts.map(p=>p.text||'').join('').trim();
     return res.status(200).json({text});
   }catch(e){return res.status(502).json({error:'Awaz samajh nahi aayi, dobara bolo.'});}
 }
