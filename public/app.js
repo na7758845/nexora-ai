@@ -357,6 +357,8 @@ $('callClose').addEventListener('click', () => {
 $('callMute').addEventListener('click', (e) => {
   callMuted = !callMuted;
   e.currentTarget.classList.toggle('muted', callMuted);
+  e.currentTarget.innerHTML = callMuted ? '&#128263;' : '&#127908;';
+  if (callMuted && window.__stopRec) window.__stopRec();
   $('callStatus').textContent = callMuted ? 'Mic band hai' : 'Sun raha hoon, bolo...';
   if (callMuted && window.speechSynthesis) speechSynthesis.cancel();
   if (!callMuted && voiceMode && els.mic) els.mic.click();
