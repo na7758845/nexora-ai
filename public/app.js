@@ -262,7 +262,7 @@ function speakText(text, onend) {
   const v = voices.find(x => x.lang && x.lang.toLowerCase().startsWith(isUrdu ? 'ur' : 'en'))
     || (isUrdu ? voices.find(x => x.lang && x.lang.toLowerCase().startsWith('hi')) : null);
   if (v) u.voice = v;
-  u.rate = 0.95; u.pitch = 1;
+  u.rate = Number(localStorage.getItem('muz_voice_rate')) || 0.95; u.pitch = Number(localStorage.getItem('muz_voice_pitch')) || 1;
   if (onend) u.onend = onend;
   speechSynthesis.speak(u);
 }
@@ -1044,6 +1044,277 @@ function pageSettings(){
   });
   tabs.profile();
 }
+
+/* ---------- Phase 3: audit deepen (Images+Library first, then all) ---------- */
+function p3card(html){const d=document.createElement('div');d.className='pcard p3';d.innerHTML=html;panel.appendChild(d);return d;}
+function p3btn(parent,t,fn){const b=document.createElement('button');b.className='pbtn small';b.textContent=t;b.onclick=fn;parent.appendChild(b);return b;}
+async function aiText(prompt){
+  const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:prompt}]})});
+  const txt=await res.text();let out='';
+  txt.split('\n').forEach(l=>{l=l.trim();if(l.startsWith('data:')){try{const j=JSON.parse(l.slice(5));if(j.delta)out+=j.delta;}catch{}}});
+  return out.trim();
+}
+function useImageInChat(url,prompt){
+  openPage('home');
+  fetch(url).then(r=>r.blob()).then(blob=>{const fr=new FileReader();fr.onload=()=>{attachedImage=String(fr.result);els.preview.innerHTML='<img alt="Photo" src="'+attachedImage+'">';els.preview.classList.remove('hidden');els.input.value='Is tasveer ke baare mein batao: '+(prompt||'');autoGrow();els.input.focus();};fr.readAsDataURL(blob);})
+  .catch(()=>{els.input.value='Is tasveer ko dekho: '+url;autoGrow();});
+}
+
+/* Images deepen */
+const _pageImages=pageImages;
+pageImages=function(){_pageImages();
+  const card=panel.querySelector('.pgrid .pcard');
+  const extra=document.createElement('div');
+  extra.innerHTML=`<label>Negative prompt (ye na aaye)</label><input id="imgNeg" class="pinput" placeholder="Misal: blurry, extra fingers, text">
+  <label class="check"><input type="checkbox" id="imgSeedLock"> Seed lock (wahi style dobara)</label>
+  <label>Seed number</label><input id="imgSeed" class="pinput" type="number" value="${Math.floor(Math.random()*999999)}">
+  <div class="row wrap"><button class="pbtn" id="imgEnhance">✨ Prompt Behtar Karo (AI)</button>
+  <button class="pbtn" id="imgCopyPrompt">📋 Prompt Copy</button></div><p class="note" id="imgStatus"></p>`;
+  card.appendChild(extra);
+  $('imgCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($('imgPrompt').value).catch(()=>{});alert('Prompt copy ho gaya.');};
+  $('imgEnhance').onclick=async()=>{const p=$('imgPrompt').value.trim();if(!p){alert('Pehle prompt likho.');return;}
+    $('imgEnhance').textContent='⏳ Behtar ho raha hai...';
+    try{const out=await aiText('Improve this image generation prompt. Reply with only the improved English prompt, detailed, no explanation:\n'+p);
+      if(out)$('imgPrompt').value=out;}catch{alert('Prompt behtar nahi hua, internet check karo.');}
+    $('imgEnhance').textContent='✨ Prompt Behtar Karo (AI)';};
+  const fixImg=(img)=>{
+    if(img.dataset.p3)return;img.dataset.p3='1';
+    img.addEventListener('load',()=>{const s=$('imgStatus');if(s)s.textContent='✅ Tasveer tayyar hai.';});
+    img.addEventListener('error',()=>{const s=$('imgStatus');if(s){s.innerHTML='❌ Tasveer load nahi hui. ';p3btn(s,'↻ Retry',()=>$('imgGen').click());}});
+    try{const u=new URL(img.src);
+      if($('imgSeedLock')&&$('imgSeedLock').checked)u.searchParams.set('seed',$('imgSeed').value||'1');
+      const neg=$('imgNeg')?$('imgNeg').value.trim():'';
+      if(neg){const path=decodeURIComponent(u.pathname.replace('/prompt/',''));
+        if(!path.includes('avoid:'))u.pathname='/prompt/'+encodeURIComponent(path+', avoid: '+neg);}
+      if(u.href!==img.src)img.src=u.href;
+    }catch{}
+  };
+  const decorateHist=()=>{panel.querySelectorAll('#imgHist figure').forEach((fig,idx)=>{
+    if(fig.dataset.p3)return;fig.dataset.p3='1';
+    const img=fig.querySelector('img');if(!img)return;fixImg(img);
+    const row=document.createElement('div');row.className='row wrap';fig.appendChild(row);
+    const hist=store.get('muz_images',[]);const item=hist.find(i=>i.url===img.src)||hist[idx]||{};
+    p3btn(row,'⬇',async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(img.src)).blob());}catch{window.open(img.src,'_blank');}});
+    p3btn(row,'📋 Prompt',async()=>{await navigator.clipboard.writeText(item.prompt||'').catch(()=>{});alert('Prompt copy ho gaya.');});
+    p3btn(row,'💬 Chat mein',()=>useImageInChat(img.src,item.prompt));
+    p3btn(row,'🗑',()=>{if(confirm('History se delete kar dein?')){store.set('muz_images',store.get('muz_images',[]).filter(i=>i.url!==img.src));fig.remove();}});
+  });};
+  new MutationObserver(()=>{panel.querySelectorAll('#imgResult img').forEach(fixImg);decorateHist();})
+    .observe(panel,{childList:true,subtree:true});
+  decorateHist();
+};
+
+/* Library deepen */
+const _pageLibrary=pageLibrary;
+pageLibrary=function(){_pageLibrary();
+  const bytes=Object.keys(localStorage).reduce((n,k)=>n+(localStorage.getItem(k)||'').length*2,0);
+  const mb=(bytes/1048576).toFixed(2),pct=Math.min(100,Math.round(bytes/5242880*100));
+  const bar=p3card(`<h3 class="ph3">Storage</h3><div class="storage-bar"><div style="width:${pct}%"></div></div>
+    <p class="note">${mb} MB istemal (browser limit takreeban 5 MB) — ${pct}%</p>
+    <div class="row wrap"><button class="pbtn" id="libBulkDel">🗑 Selected Delete</button>
+    <button class="pbtn" id="libView">▦ Grid / List</button></div>`);
+  panel.insertBefore(bar,panel.children[2]||null);
+  const sort=$('libSort');const opt=document.createElement('option');opt.value='size';opt.textContent='Sort: Size';sort.appendChild(opt);
+  sort.addEventListener('change',()=>{if(sort.value!=='size')return;
+    const list=$('libList');[...list.children].sort((a,b)=>(Number(b.dataset.size)||0)-(Number(a.dataset.size)||0)).forEach(n=>list.appendChild(n));});
+  $('libView').onclick=()=>$('libList').classList.toggle('lib-grid');
+  $('libBulkDel').onclick=()=>{const ids=[...panel.querySelectorAll('.lib-check:checked')].map(c=>c.dataset.id);
+    if(!ids.length){alert('Pehle files select karo (checkbox).');return;}
+    if(confirm(ids.length+' files delete kar dein?')){store.set('muz_library',store.get('muz_library',[]).filter(i=>!ids.includes(i.id)));pageLibrary();}};
+  const decorate=()=>{const lib=store.get('muz_library',[]);
+    panel.querySelectorAll('#libList .prow').forEach((row,idx)=>{
+      if(row.dataset.p3)return;row.dataset.p3='1';
+      const name=(row.querySelector('strong')||{}).textContent;
+      const item=lib.find(i=>i.name===name)||lib[idx];if(!item)return;
+      row.dataset.size=String((item.dataUrl||item.content||item.url||'').length);
+      const chk=document.createElement('input');chk.type='checkbox';chk.className='lib-check';chk.dataset.id=item.id;
+      row.insertBefore(chk,row.firstChild);
+      p3btn(row,'⧉ Copy',()=>{const l=store.get('muz_library',[]);l.unshift({...item,id:uid(),name:item.name+' Copy',date:Date.now()});store.set('muz_library',l);pageLibrary();});
+      p3btn(row,'💬 Chat',()=>{openPage('home');
+        if(item.type==='image'&&(item.dataUrl||item.url)){useImageInChat(item.url||item.dataUrl,item.name);}
+        else{els.input.value='Is file par kaam karo:\n\n'+String(item.content||item.name).slice(0,3000);autoGrow();els.input.focus();}});
+    });};
+  new MutationObserver(decorate).observe($('libList'),{childList:true});
+  decorate();
+};
+
+/* Customize deepen */
+const _pageCustomize=pageCustomize;
+pageCustomize=function(){_pageCustomize();
+  const bar=p3card(`<h3 class="ph3">Import / Export</h3><div class="row wrap">
+    <button class="pbtn" id="asExport">⬇ Assistants Export (JSON)</button>
+    <label class="pbtn">⬆ Import<input type="file" id="asImport" accept=".json" hidden></label></div>`);
+  $('asExport').onclick=()=>download('muzammil-assistants.json',new Blob([JSON.stringify(store.get('muz_assistants',[]),null,2)],{type:'application/json'}));
+  $('asImport').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const arr=JSON.parse(t);
+    if(!Array.isArray(arr))throw 0;const l=store.get('muz_assistants',[]);
+    arr.forEach(a=>{if(a&&a.name)l.push({...a,id:uid()});});store.set('muz_assistants',l);alert('Assistants import ho gaye.');pageCustomize();}
+    catch{alert('Ye sahi assistants file nahi hai.');}});};
+  const decorate=()=>{panel.querySelectorAll('#asList .prow').forEach(row=>{
+    if(row.dataset.p3)return;row.dataset.p3='1';
+    const name=(row.querySelector('strong')||{}).textContent||'?';
+    const av=document.createElement('span');av.className='avatar-chip';
+    av.textContent=name.trim().charAt(0).toUpperCase();
+    av.style.background='hsl('+([...name].reduce((n,c)=>n+c.charCodeAt(0),0)%360)+',70%,45%)';
+    row.insertBefore(av,row.firstChild);
+    p3btn(row,'🧪 Test',()=>{const a=store.get('muz_assistants',[]).find(x=>name.startsWith(x.name));
+      if(a)localStorage.setItem('muz_active_assistant',a.id);
+      openPage('home');activeId=null;renderMessages();els.input.value='Assalam-o-Alaikum, apna taaruf karao aur batao tum kya kar sakte ho.';autoGrow();els.input.focus();});
+  });};
+  new MutationObserver(decorate).observe($('asList'),{childList:true});decorate();
+};
+
+/* Projects deepen */
+const _pageProjects=pageProjects;
+pageProjects=function(){_pageProjects();
+  const decorate=()=>{const ps=store.get('muz_projects',[]);
+    panel.querySelectorAll('#prList .prow').forEach((row,idx)=>{
+      if(row.dataset.p3)return;row.dataset.p3='1';
+      const name=(row.querySelector('strong')||{}).textContent;
+      const p=ps.find(x=>name&&name.startsWith(x.name))||ps[idx];if(!p)return;
+      const lib=store.get('muz_library',[]).filter(i=>i.projectId===p.id);
+      const stats=document.createElement('small');stats.className='note';
+      stats.textContent=' 📊 '+(p.chats||[]).length+' chats · '+lib.length+' files';
+      row.querySelector('.grow')?.appendChild(stats);
+      p3btn(row,'⧉ Duplicate',()=>{const l=store.get('muz_projects',[]);l.push({...p,id:uid(),name:p.name+' Copy',chats:[]});store.set('muz_projects',l);pageProjects();});
+      const lab=document.createElement('label');lab.className='pbtn small';lab.textContent='⬆ File';
+      const inp=document.createElement('input');inp.type='file';inp.hidden=true;lab.appendChild(inp);row.appendChild(lab);
+      inp.onchange=()=>{const f=inp.files[0];if(!f)return;
+        if(f.size>2500000){alert('File bohat bari hai (2.5MB limit).');return;}
+        const r=new FileReader();r.onload=()=>{window.addToLibrary({name:f.name,type:f.type.startsWith('image/')?'image':'document',dataUrl:String(r.result),projectId:p.id});
+          alert('File project "'+p.name+'" ke saath Library mein save ho gayi.');pageProjects();};r.readAsDataURL(f);};
+    });};
+  new MutationObserver(decorate).observe($('prList'),{childList:true});decorate();
+};
+
+/* Remote/Agent deepen */
+const _pageRemote=pageRemote;
+pageRemote=function(){_pageRemote();
+  const card=panel.querySelector('.pgrid .pcard');
+  const extra=document.createElement('div');
+  extra.innerHTML=`<label>Task Templates</label><select id="agTemplate" class="pinput">
+    <option value="">Template chuno...</option>
+    <option>7 din ka marketing plan banao mere karobar ke liye, rozana ke kaam ke saath</option>
+    <option>Ek professional business proposal likho, qeemat aur faide ke saath</option>
+    <option>30 din ka study plan banao, rozana 1 ghanta</option>
+    <option>Social media ke liye 10 post ideas do captions ke saath</option>
+    <option>Meri website ke liye homepage ka text likho</option></select>
+    <label>Schedule note (yaad dehani ke liye waqt likho)</label>
+    <div class="row"><input id="agWhen" type="datetime-local" class="pinput grow"><button class="pbtn" id="agSched">⏰ Note Save</button></div>
+    <p class="note" id="agSchedNote">${esc(localStorage.getItem('muz_agent_schedule')||'')}</p>
+    <p class="note">Note: Schedule sirf yaad dehani hai — browser band ho to task khud nahi chalega, asal background service connect nahi hai.</p>`;
+  card.appendChild(extra);
+  $('agTemplate').onchange=()=>{if($('agTemplate').value)$('agTask').value=$('agTemplate').value;};
+  $('agSched').onclick=()=>{const v=$('agWhen').value;if(!v){alert('Waqt chuno.');return;}
+    const note='⏰ Agla task: '+$('agTask').value.slice(0,60)+' — '+new Date(v).toLocaleString();
+    localStorage.setItem('muz_agent_schedule',note);$('agSchedNote').textContent=note;};
+  const decorate=()=>{const tasks=store.get('muz_agent_tasks',[]);
+    panel.querySelectorAll('#agList .prow').forEach((row,idx)=>{
+      if(row.dataset.p3)return;row.dataset.p3='1';
+      const t=tasks[idx];if(!t||!t.result)return;
+      p3btn(row,'📚 Library',()=>{window.addToLibrary({name:'Agent: '+t.title.slice(0,40),type:'document',content:t.result});alert('Result Library mein save ho gaya.');});
+      p3btn(row,'📄 Document',()=>{localStorage.setItem('muz_doc_draft',JSON.stringify({title:t.title,body:t.result}));openPage('documents');});
+    });};
+  new MutationObserver(decorate).observe($('agList'),{childList:true});decorate();
+};
+
+/* Explore deepen */
+const _pageExplore=pageExplore;
+pageExplore=function(){_pageExplore();
+  const recent=store.get('muz_recent_assistants',[]);
+  if(recent.length){const bar=p3card('<h3 class="ph3">🕐 Haal mein istemal hue</h3><p class="note">'+recent.map(esc).join(' · ')+'</p>');
+    panel.insertBefore(bar,panel.children[2]||null);}
+  const decorate=()=>{panel.querySelectorAll('#exGrid .card').forEach(cardEl=>{
+    if(cardEl.dataset.p3)return;cardEl.dataset.p3='1';
+    const name=(cardEl.querySelector('strong')||{}).textContent||'';
+    const desc=(cardEl.querySelector('small')||{}).textContent||'';
+    p3btn(cardEl,'ℹ️ Details',e=>{e.stopPropagation();
+      const m=document.createElement('div');m.className='modal-back';
+      m.innerHTML=`<div class="modal-box"><h3>${esc(name)}</h3><p>${esc(desc)}</p>
+      <p class="note">Ye assistant chat mein khaas instructions ke saath jawab deta hai. Start karne ke liye card par "Chat Shuru" dabao.</p>
+      <button class="pbtn primary">Band Karo</button></div>`;
+      m.querySelector('button').onclick=()=>m.remove();m.onclick=ev=>{if(ev.target===m)m.remove();};
+      document.body.appendChild(m);});
+    cardEl.addEventListener('click',()=>{const r=store.get('muz_recent_assistants',[]).filter(x=>x!==name);
+      r.unshift(name);store.set('muz_recent_assistants',r.slice(0,5));},true);
+  });};
+  new MutationObserver(decorate).observe($('exGrid'),{childList:true});decorate();
+};
+
+/* Voice deepen */
+const _pageVoice=pageVoice;
+pageVoice=function(){_pageVoice();
+  const rate=localStorage.getItem('muz_voice_rate')||'0.95';
+  const pitch=localStorage.getItem('muz_voice_pitch')||'1';
+  const bar=p3card(`<h3 class="ph3">Awaz ki Setting</h3>
+    <label>Bolne ki raftaar (Rate): <span id="vRateVal">${rate}</span></label>
+    <input type="range" id="vRate" min="0.6" max="1.4" step="0.05" value="${rate}" class="pinput">
+    <label>Awaz ki unchai (Pitch): <span id="vPitchVal">${pitch}</span></label>
+    <input type="range" id="vPitch" min="0.6" max="1.4" step="0.05" value="${pitch}" class="pinput">
+    <div class="row wrap"><button class="pbtn" id="vTranscript">⬇ Baat-cheet (Transcript) Download</button></div>`);
+  $('vRate').oninput=()=>{localStorage.setItem('muz_voice_rate',$('vRate').value);$('vRateVal').textContent=$('vRate').value;};
+  $('vPitch').oninput=()=>{localStorage.setItem('muz_voice_pitch',$('vPitch').value);$('vPitchVal').textContent=$('vPitch').value;};
+  $('vTranscript').onclick=()=>{const text=chats.map(c=>'# '+c.title+'\n'+c.messages.map(m=>(m.role==='user'?'You: ':'MUZAMMIL AI: ')+m.content).join('\n')).join('\n\n');
+    download('muzammil-ai-transcript.txt',new Blob([text||'Koi baat-cheet nahi hai.'],{type:'text/plain'}));};
+};
+
+/* Documents deepen */
+const _pageDocuments=pageDocuments;
+pageDocuments=function(){_pageDocuments();
+  const draft=store.get('muz_doc_draft',null);
+  if(draft&&draft.body&&!$('docBody').value){$('docTitle').value=draft.title||'';$('docBody').value=draft.body;}
+  const bar=p3card(`<h3 class="ph3">Templates aur Tools</h3>
+    <label>Template</label><select id="docTemplate" class="pinput">
+      <option value="">Template chuno...</option><option value="letter">✉️ Khat (Letter)</option>
+      <option value="report">📊 Report</option><option value="resume">👤 Resume / CV</option></select>
+    <p class="note" id="docWords">0 alfaaz</p>
+    <label>Table builder — har line: Naam, Qeemat, Tafseel</label>
+    <textarea id="docTable" rows="3" placeholder="Product A, 500, Achi quality"></textarea>
+    <div class="row wrap"><button class="pbtn" id="docTableAdd">➕ Table Document mein Daalo</button>
+    <button class="pbtn" id="docSlides">⬇ Slides (Presentation HTML)</button></div>
+    <p class="note">Draft khud save hota hai — page band karke wapas aao to wahi milega.</p>`);
+  const TEMPLATES={
+    letter:'Assalam-o-Alaikum,\n\nUmeed hai aap khairiyat se honge. Main ye khat is liye likh raha hoon ke...\n\n[Apni baat yahan likho]\n\nShukriya.\n\nAap ka khair khwah,\n[Naam]',
+    report:'Report ka Unwan\n\n1. Taaruf\n[Masla / mawzu yahan likho]\n\n2. Tafseel\n[Ahem nukaat]\n\n3. Nateeja\n[Khulasa aur tajweez]',
+    resume:'[Naam]\n[Phone] · [Email] · [Sheher]\n\nTAARUF\n[2 line apne baare mein]\n\nTAJURBA\n- [Kaam] — [Company] ([Saal])\n\nTALEEM\n- [Degree] — [Idara]\n\nSKILLS\n- [Skill 1], [Skill 2]'};
+  $('docTemplate').onchange=()=>{const t=TEMPLATES[$('docTemplate').value];if(t){$('docBody').value=t;saveDraft();}};
+  const count=()=>{const w=$('docBody').value.trim();$('docWords').textContent=(w?w.split(/\s+/).length:0)+' alfaaz · '+$('docBody').value.length+' haroof';};
+  const saveDraft=()=>{store.set('muz_doc_draft',{title:$('docTitle').value,body:$('docBody').value});count();};
+  $('docBody').addEventListener('input',saveDraft);$('docTitle').addEventListener('input',saveDraft);count();
+  $('docTableAdd').onclick=()=>{const rows=$('docTable').value.trim().split('\n').filter(Boolean);
+    if(!rows.length){alert('Table ki lines likho.');return;}
+    const cells=rows.map(r=>r.split(',').map(c=>c.trim()));
+    const head=cells[0];const md='| '+head.join(' | ')+' |\n| '+head.map(()=>'---').join(' | ')+' |\n'+
+      cells.slice(1).map(r=>'| '+r.join(' | ')+' |').join('\n');
+    $('docBody').value=($('docBody').value+'\n\n'+md).trim();saveDraft();alert('Table document mein lag gaya.');};
+  $('docSlides').onclick=()=>{const title=$('docTitle').value.trim()||'Presentation';
+    const parts=$('docBody').value.split(/\n\s*\n/).filter(Boolean);
+    const slides=parts.map((p,i)=>`<section class="slide"><h2>${i===0?esc(title):'Slide '+(i+1)}</h2><p>${esc(p).replace(/\n/g,'<br>')}</p></section>`).join('');
+    const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{background:#111;color:#fff;font-family:sans-serif;margin:0}.slide{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:8vw;box-sizing:border-box;border-bottom:4px solid #7c3aed}h2{font-size:44px}p{font-size:24px;line-height:1.6}</style></head><body>${slides||'<section class="slide"><h2>'+esc(title)+'</h2></section>'}</body></html>`;
+    download(title+'.html',new Blob([html],{type:'text/html'}));};
+};
+
+/* Settings deepen */
+const _pageSettings=pageSettings;
+pageSettings=function(){_pageSettings();
+  const msgs=chats.reduce((n,c)=>n+c.messages.length,0);
+  const bar=p3card(`<h3 class="ph3">📊 Istemal (Usage)</h3>
+    <p class="note">${chats.length} chats · ${msgs} messages · ${store.get('muz_images',[]).length} tasveerein · ${store.get('muz_library',[]).length} library files · ${store.get('muz_projects',[]).length} projects · ${store.get('muz_assistants',[]).length} assistants</p>
+    <h3 class="ph3">⌨️ Keyboard Shortcuts</h3>
+    <p class="note">Ctrl+K — Nayi Chat · Ctrl+/ — Chat Search · Enter — Bhejo · Shift+Enter — Nayi line</p>
+    <h3 class="ph3">Reset</h3><div class="row wrap">
+    <button class="pbtn" id="stResetSettings">Settings Reset</button>
+    <button class="pbtn" id="stResetAssistants">Assistants Reset</button>
+    <button class="pbtn" id="stResetProjects">Projects Reset</button></div>`);
+  panel.insertBefore(bar,panel.children[2]||null);
+  $('stResetSettings').onclick=()=>{if(confirm('Sirf settings reset kar dein?')){localStorage.removeItem('muz_settings');alert('Settings reset ho gayi.');pageSettings();}};
+  $('stResetAssistants').onclick=()=>{if(confirm('Saare custom assistants delete kar dein?')){localStorage.removeItem('muz_assistants');localStorage.removeItem('muz_active_assistant');alert('Assistants reset ho gaye.');}};
+  $('stResetProjects').onclick=()=>{if(confirm('Saare projects delete kar dein? Chats rahengi.')){localStorage.removeItem('muz_projects');alert('Projects reset ho gaye.');}};
+};
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPage('home');activeId=null;renderMessages();renderHistory();els.input.focus();}
+  if((e.ctrlKey||e.metaKey)&&e.key==='/'){e.preventDefault();openPage('home');const s=$('searchInput');if(s)s.focus();}
+});
+
 /* accent restore */
 try{const st=store.get('muz_settings',{});if(st.accent)document.documentElement.style.setProperty('--accent',st.accent);}catch{}
 })();

@@ -283,3 +283,14 @@ body.thinking .call-orb{animation-duration:.8s}
 .img-result img{cursor:zoom-in}
 .task-progress{height:8px;background:#2f2f2f;border-radius:99px;overflow:hidden}
 .task-progress i{display:block;height:100%;background:#ececec;border-radius:99px;transition:width .4s}
+
+/* Phase 3 */
+.storage-bar{height:12px;background:#333;border-radius:8px;overflow:hidden}
+.storage-bar>div{height:100%;background:var(--accent,#7c3aed)}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.lib-grid .prow{flex-direction:column;align-items:flex-start}
+.avatar-chip{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;color:#fff;font-weight:700;flex:none}
+.modal-back{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:120;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-box{background:#1e1e1e;color:#eee;border-radius:16px;padding:22px;max-width:420px;width:100%}
+input[type=range]{width:100%}
+@media(max-width:640px){.pgrid{grid-template-columns:1fr}.prow{flex-wrap:wrap}.lib-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.modal-box{max-width:94vw}}
