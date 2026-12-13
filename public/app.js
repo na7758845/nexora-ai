@@ -1934,3 +1934,5 @@ pageSettings=function(){_pageSettingsAdmin();
 /* accent restore */
 try{const st=store.get('muz_settings',{});if(st.accent)document.documentElement.style.setProperty('--accent',st.accent);}catch{}
 })();
+
+const _asb=document.getElementById('adminSideBtn'); if(_asb)_asb.onclick=()=>{if(typeof pageAdmin==='function')pageAdmin();};
