@@ -75,7 +75,7 @@ function securityHeaders(res) {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'"
+    "default-src 'self'; img-src 'self' data: blob: https://image.pollinations.ai; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://image.pollinations.ai; base-uri 'self'; frame-ancestors 'none'"
   );
 }
 

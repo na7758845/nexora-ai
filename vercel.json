@@ -34,6 +34,10 @@
         {
           "key": "Cache-Control",
           "value": "no-cache, no-store, must-revalidate"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; img-src 'self' data: blob: https://image.pollinations.ai; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://image.pollinations.ai; base-uri 'self'; frame-ancestors 'none'"
         }
       ]
     }

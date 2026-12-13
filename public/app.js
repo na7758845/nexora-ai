@@ -1315,6 +1315,405 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='/'){e.preventDefault();openPage('home');const s=$('searchInput');if(s)s.focus();}
 });
 
+
+/* ---------- Phase 4: Complete Images Studio ---------- */
+pageImages=function(){
+  const STYLES=['Realistic Photography','Cinematic','3D','Anime','Cartoon','Digital Art','Illustration','Professional Portrait','Islamic Design','Product Photography','Logo Design','Poster Design','YouTube Thumbnail','Social Media Graphic','Profile Picture','Artistic Painting'];
+  const EDITS=['Background Change','Background Removal','Object Removal','Object Addition','Face-preserving Edit','Clothing Change','Color Correction','Enhancement','Lighting Adjustment','Photo Restoration','Upscale (bari tasveer)','Expand Image','Replace Sky','Blur Background','Crop (center square)'];
+  let refs=store.get('muz_refs',[]); // {id,name,dataUrl,type}
+  let editOriginal='', editResult='', current=null, aborter=null, timer=null;
+  panel.innerHTML=head('🖼️ Images Studio','Tasveer banao, edit karo, variations, history — sab ek jagah. Provider: Pollinations (free).')+`
+  <div class="tabs img-tabs" id="imgTabs">
+    <button data-tab="create" class="active">✨ Create</button><button data-tab="edit">✏️ Edit</button>
+    <button data-tab="variations">🔀 Variations</button><button data-tab="history">🕘 History</button>
+    <button data-tab="mine">🖼️ My Images</button><button data-tab="reference">📌 Reference</button>
+  </div>
+  <div class="img-layout">
+   <div class="pcard img-controls">
+    <section data-sec="create variations">
+      <label>Tasveer ki tafseel (prompt)</label>
+      <textarea id="imPrompt" rows="3" placeholder="Misal: paharon mein sunset, ek chhota sa ghar, golden light"></textarea>
+      <div class="row wrap"><button class="pbtn small" id="imEnhance">✨ Prompt Behtar Karo (AI)</button>
+      <button class="pbtn small" id="imCopyPrompt">📋 Prompt Copy</button></div>
+      <label>Negative prompt (ye na aaye)</label><input id="imNeg" class="pinput" placeholder="blurry, extra fingers, watermark">
+      <label>Image Model</label><select id="imModel" class="pinput">
+        <option value="flux">Flux — behtareen quality (Pollinations)</option>
+        <option value="turbo">Turbo — tez (Pollinations)</option></select>
+      <label>Style</label><select id="imStyle" class="pinput">${STYLES.map(s=>`<option>${s}</option>`).join('')}</select>
+      <label>Aspect Ratio</label><select id="imRatio" class="pinput">
+        <option value="1024x1024">1:1 Square</option><option value="1280x720">16:9 Wide</option>
+        <option value="720x1280">9:16 Mobile</option><option value="1024x768">4:3</option><option value="768x1024">3:4 Portrait</option></select>
+      <label>Quality / Resolution</label><select id="imQuality" class="pinput">
+        <option value="0.75">Standard (tez)</option><option value="1" selected>High</option>
+        <option value="1.5">Very High</option><option value="2">4K-ish (bara, slow ho sakta hai)</option></select>
+      <label>Kitni tasveerein</label><select id="imCount" class="pinput"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+      <label>Seed number</label><input id="imSeed" class="pinput" type="number" value="${Math.floor(Math.random()*999999)}">
+      <label class="check"><input type="checkbox" id="imSeedLock"> Seed lock (wahi andaz dobara)</label>
+      <label>Reference strength: <span id="imRefStrVal">50</span>%</label>
+      <input type="range" id="imRefStr" min="0" max="100" value="50" class="pinput">
+      <label>Style strength: <span id="imStyleStrVal">70</span>%</label>
+      <input type="range" id="imStyleStr" min="0" max="100" value="70" class="pinput">
+      <div data-sec="variations" class="hidden">
+        <label class="check"><input type="checkbox" id="imKeepSubject" checked> Main subject wahi rakho</label>
+        <label class="check"><input type="checkbox" id="imKeepFace" checked> Chehra wahi rakho</label>
+        <label class="check"><input type="checkbox" id="imKeepComp" checked> Composition wahi rakho</label>
+      </div>
+      <p class="note" id="imRefNote"></p>
+      <div class="row wrap">
+        <button class="pbtn primary big" id="imGen">✨ Tasveer Banao</button>
+        <button class="pbtn big hidden" id="imCancel">⏹ Cancel</button>
+      </div>
+      <div class="gen-progress hidden" id="imProgress"><div class="gen-bar"></div></div>
+      <p class="note" id="imStatus"></p>
+    </section>
+    <section data-sec="edit" class="hidden">
+      <label>Photo upload karo (asal photo mehfooz rahegi, overwrite nahi hogi)</label>
+      <input type="file" id="imEditFile" accept="image/*" class="pinput">
+      <label>Edit option</label><select id="imEditOpt" class="pinput">${EDITS.map(s=>`<option>${s}</option>`).join('')}</select>
+      <label>Edit ki tafseel (prompt)</label>
+      <textarea id="imEditPrompt" rows="2" placeholder="Misal: background mein beach laga do, chehra wahi rakho"></textarea>
+      <div class="row wrap">
+        <button class="pbtn primary big" id="imEditAI">🤖 AI Edit (nayi tasveer)</button>
+        <button class="pbtn big" id="imEditLocal">🛠 Local Edit (crop/blur/color/enhance)</button>
+      </div>
+      <p class="note">Sach: AI Edit prompt se nayi tasveer banata hai (chehra 100% wahi rehne ki guarantee nahi). Crop, blur background, color, lighting, enhance, expand, upscale Local Edit se asal photo par hi hote hain.</p>
+      <p class="note" id="imEditStatus"></p>
+    </section>
+    <section data-sec="history" class="hidden">
+      <input id="imHistSearch" class="pinput" placeholder="🔍 History search (prompt)...">
+      <div class="row wrap">
+        <select id="imHistDate" class="pinput grow"><option value="">Sab tareekhein</option><option value="today">Aaj</option><option value="week">Is haftay</option></select>
+        <select id="imHistModel" class="pinput grow"><option value="">Sab models</option><option value="flux">Flux</option><option value="turbo">Turbo</option></select>
+      </div>
+    </section>
+    <section data-sec="mine" class="hidden">
+      <input id="imMineSearch" class="pinput" placeholder="🔍 Meri tasveerein search...">
+      <div class="row wrap">
+        <select id="imMineFilter" class="pinput grow"><option value="">All Images</option><option value="fav">⭐ Favorites</option>
+        <option value="downloaded">⬇ Downloaded</option><option value="saved">💾 Saved (Library)</option>
+        <option value="edited">✏️ Edited</option><option value="generated">✨ Generated</option></select>
+        <select id="imMineSort" class="pinput grow"><option value="date">Sort: Date</option><option value="name">Sort: Name</option></select>
+      </div>
+    </section>
+    <section data-sec="reference" class="hidden">
+      <label>Reference photos (kai laga sakte ho)</label>
+      <div class="row wrap">
+        <label class="pbtn">⬆ Upload<input type="file" id="imRefFile" accept="image/*" multiple hidden></label>
+        <label class="pbtn">📷 Camera<input type="file" id="imRefCam" accept="image/*" capture="environment" hidden></label>
+        <button class="pbtn" id="imRefLib">📚 Library se</button>
+      </div>
+      <div id="imRefList" class="plist"></div>
+      <p class="note">Har reference ka type chuno: Face / Style / Composition. Generate karte waqt ye hidayat prompt mein shamil ho jayegi. Sach: Pollinations asal photo ko pixel-by-pixel nahi parhta, is liye asar prompt ke zariye hota hai.</p>
+    </section>
+   </div>
+   <div class="pcard img-workspace">
+     <h3 class="ph3">Result</h3>
+     <div id="imResult" class="img-result big-result">Tasveer yahan bari nazar aayegi</div>
+     <div id="imCompare" class="hidden">
+       <div class="compare-wrap"><img id="cmpAfter" alt="After"><img id="cmpBefore" alt="Before"></div>
+       <label>Before / After — slider ghumao</label>
+       <input type="range" id="cmpRange" min="0" max="100" value="50" class="pinput">
+     </div>
+     <div id="imActions" class="row wrap"></div>
+     <div id="imGrid" class="img-grid"></div>
+   </div>
+  </div>
+  <div id="imListWrap"><h3 class="ph3" id="imListTitle">Image History</h3><div class="img-grid" id="imList"></div></div>`;
+
+  const $i=id=>$(id);
+  const images=()=>store.get('muz_images',[]);
+  const saveImages=l=>store.set('muz_images',l.slice(0,80));
+  let mode='create';
+
+  function showTab(t){
+    mode=t;
+    $i('imgTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
+    panel.querySelectorAll('[data-sec]').forEach(s=>{
+      const secs=s.dataset.sec.split(' ');
+      s.classList.toggle('hidden',!secs.includes(t));
+    });
+    $i('imGen').textContent=t==='variations'?'🔀 Variations Banao':'✨ Tasveer Banao';
+    $i('imListTitle').textContent=t==='mine'?'🖼️ My Images':'🕘 Image History';
+    $i('imListWrap').classList.toggle('hidden',t==='reference');
+    renderList(); renderRefs();
+  }
+  $i('imgTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+  $i('imRefStr').oninput=()=>$i('imRefStrVal').textContent=$i('imRefStr').value;
+  $i('imStyleStr').oninput=()=>$i('imStyleStrVal').textContent=$i('imStyleStr').value;
+
+  function refNote(){
+    $i('imRefNote').textContent=refs.length?('📌 '+refs.length+' reference photo lagi hai ('+refs.map(r=>r.type).join(', ')+') — Reference tab se badlo.'):'';
+  }
+  function renderRefs(){
+    refNote();
+    const list=$i('imRefList'); if(!list)return;
+    list.innerHTML=refs.length?'':'<p class="note">Abhi koi reference nahi. Upload, Camera ya Library se lagao.</p>';
+    refs.forEach(r=>{
+      const d=document.createElement('div');d.className='prow';
+      d.innerHTML=`<img class="thumb" src="${r.dataUrl}"><div class="grow"><strong>${esc(r.name)}</strong></div>`;
+      const sel=document.createElement('select');sel.className='pinput';
+      ['Face Reference','Style Reference','Composition Reference'].forEach(o=>{const op=document.createElement('option');op.textContent=o;if(r.type===o)op.selected=true;sel.appendChild(op);});
+      sel.onchange=()=>{r.type=sel.value;store.set('muz_refs',refs);refNote();};
+      d.appendChild(sel);
+      p3btn(d,'💾 Save',()=>{window.addToLibrary({name:'Reference: '+r.name,type:'image',dataUrl:r.dataUrl});alert('Reference Library mein save ho gayi.');});
+      p3btn(d,'🗑 Remove',()=>{refs=refs.filter(x=>x.id!==r.id);store.set('muz_refs',refs);renderRefs();});
+      list.appendChild(d);
+    });
+  }
+  function addRefFiles(files){
+    [...files].forEach(f=>{
+      if(f.size>2500000){alert(f.name+' bohat bari hai (2.5MB limit).');return;}
+      const r=new FileReader();r.onload=()=>{refs.push({id:uid(),name:f.name,dataUrl:String(r.result),type:'Style Reference'});
+        store.set('muz_refs',refs);renderRefs();};r.readAsDataURL(f);
+    });
+  }
+  $i('imRefFile').onchange=e=>addRefFiles(e.target.files);
+  $i('imRefCam').onchange=e=>addRefFiles(e.target.files);
+  $i('imRefLib').onclick=()=>{
+    const lib=store.get('muz_library',[]).filter(i=>i.type==='image'&&(i.dataUrl||i.url));
+    if(!lib.length){alert('Library mein koi tasveer nahi hai.');return;}
+    const n=prompt(lib.map((i,x)=>(x+1)+' '+i.name).join('\n')+'\n\nNumber likho:');
+    const item=lib[Number(n)-1];if(!item)return;
+    if(item.dataUrl){refs.push({id:uid(),name:item.name,dataUrl:item.dataUrl,type:'Style Reference'});store.set('muz_refs',refs);renderRefs();}
+    else fetch(item.url).then(r=>r.blob()).then(b=>{const fr=new FileReader();fr.onload=()=>{refs.push({id:uid(),name:item.name,dataUrl:String(fr.result),type:'Style Reference'});store.set('muz_refs',refs);renderRefs();};fr.readAsDataURL(b);})
+      .catch(()=>alert('Library wali tasveer load nahi hui.'));
+  };
+
+  function buildPrompt(base){
+    let full=base+', '+$i('imStyle').value+' style (style strength '+$i('imStyleStr').value+'%)';
+    const q=$i('imQuality').value;
+    if(Number(q)>=1.5)full+=', ultra detailed, high quality, sharp focus';
+    const neg=$i('imNeg').value.trim(); if(neg)full+=', avoid: '+neg;
+    if(refs.length)full+=', inspired by reference photo ('+refs.map(r=>r.type).join(', ')+', reference strength '+$i('imRefStr').value+'%)';
+    if(mode==='variations'){
+      const keep=[];
+      if($i('imKeepSubject').checked)keep.push('same main subject');
+      if($i('imKeepFace').checked)keep.push('same face');
+      if($i('imKeepComp').checked)keep.push('same composition');
+      if(keep.length)full+=', variation keeping: '+keep.join(', ');
+    }
+    return full;
+  }
+  function imageUrl(full,seed){
+    const [w,h]=$i('imRatio').value.split('x').map(Number);
+    const scale=Number($i('imQuality').value)||1;
+    const W=Math.min(2048,Math.round(w*scale)),H=Math.min(2048,Math.round(h*scale));
+    return 'https://image.pollinations.ai/prompt/'+encodeURIComponent(full)+
+      '?width='+W+'&height='+H+'&seed='+seed+'&nologo=true&model='+$i('imModel').value;
+  }
+  async function fetchImage(url,signal){
+    const ctrl=new AbortController();
+    const to=setTimeout(()=>ctrl.abort(new Error('timeout')),90000);
+    if(signal)signal.addEventListener('abort',()=>ctrl.abort(signal.reason),{once:true});
+    try{
+      const r=await fetch(url,{signal:ctrl.signal});
+      if(!r.ok)throw new Error('Server error '+r.status+' '+r.statusText);
+      const blob=await r.blob();
+      if(!blob.type.startsWith('image/'))throw new Error('Jawab tasveer nahi tha ('+blob.type+')');
+      return blob;
+    }finally{clearTimeout(to);}
+  }
+  function setBusyUI(busy,msg){
+    $i('imGen').classList.toggle('hidden',busy);
+    $i('imCancel').classList.toggle('hidden',!busy);
+    $i('imProgress').classList.toggle('hidden',!busy);
+    if(msg!==undefined)$i('imStatus').textContent=msg;
+    clearInterval(timer);
+    if(busy){const t0=Date.now();
+      timer=setInterval(()=>{$i('imStatus').textContent='⏳ Tasveer ban rahi hai... '+Math.round((Date.now()-t0)/1000)+' sec';},500);}
+  }
+  function recordImage(item){
+    const l=images();l.unshift(item);saveImages(l);renderList();
+  }
+  function showResult(item,blobUrl){
+    current={...item,blobUrl:blobUrl||item.url};
+    $i('imCompare').classList.add('hidden');
+    $i('imResult').innerHTML='';
+    const img=document.createElement('img');img.src=current.blobUrl;img.alt=item.prompt;
+    img.onclick=()=>window.openZoom(item.url);
+    $i('imResult').appendChild(img);
+    const cap=document.createElement('p');cap.className='note';
+    cap.textContent=item.prompt+' · '+item.model+' · '+new Date(item.date).toLocaleString();
+    $i('imResult').appendChild(cap);
+    renderActions();
+  }
+  function markItem(id,patch){
+    const l=images();const it=l.find(x=>x.id===id);if(it){Object.assign(it,patch);saveImages(l);}
+    if(current&&current.id===id)Object.assign(current,patch);
+  }
+  function renderActions(){
+    const box=$i('imActions');box.innerHTML='';if(!current)return;
+    const it=current;
+    const mk=(t,fn)=>p3btn(box,t,fn);
+    mk('⬇ Download',async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(it.url)).blob());markItem(it.id,{downloaded:true});}
+      catch(e){alert('Download nahi hua: '+e.message);}});
+    mk('💾 Library',()=>{window.addToLibrary({name:it.prompt.slice(0,40)||'image',type:'image',url:it.url,
+      content:'Prompt: '+it.prompt+'\nModel: '+it.model+'\nDate: '+new Date(it.date).toISOString()+'\nSettings: '+JSON.stringify(it.settings||{})+'\nReference: '+(it.reference||'none')});
+      markItem(it.id,{saved:true});alert('Library mein save ho gayi (prompt/model/date/settings ke saath).');});
+    mk('✏️ Edit',()=>{showTab('edit');editOriginal=it.url;$i('imEditPrompt').value=it.prompt;
+      $i('imEditStatus').textContent='Ye tasveer edit ke liye tayyar hai. Option chuno aur AI Edit ya Local Edit dabao.';});
+    mk('↻ Regenerate',()=>generate(it.prompt));
+    mk('🔀 Variations',()=>{showTab('variations');$i('imPrompt').value=it.prompt;$i('imCount').value='4';generate(it.prompt);});
+    mk(it.fav?'⭐ Favorite':'☆ Favorite',()=>{markItem(it.id,{fav:!it.fav});renderActions();renderList();});
+    mk('↗ Share',async()=>{if(navigator.share)await navigator.share({title:'MUZAMMIL AI Image',url:it.url}).catch(()=>{});
+      else{await navigator.clipboard.writeText(it.url).catch(()=>{});alert('Link copy ho gaya.');}});
+    mk('⛶ Full Screen',()=>{const img=$i('imResult').querySelector('img');
+      if(img&&img.requestFullscreen)img.requestFullscreen().catch(()=>window.openZoom(it.url));else window.openZoom(it.url);});
+    mk('🔍 Zoom',()=>window.openZoom(it.url));
+    mk('💬 Chat mein',()=>useImageInChat(it.url,it.prompt));
+  }
+  async function generate(basePrompt){
+    const p=(basePrompt||$i('imPrompt').value).trim();
+    if(!p){alert('Pehle tasveer ki tafseel likho.');return;}
+    const count=Number($i('imCount').value)||1;
+    const seedBase=$i('imSeedLock').checked?(Number($i('imSeed').value)||1):Math.floor(Math.random()*999999);
+    if(!$i('imSeedLock').checked)$i('imSeed').value=seedBase;
+    const full=buildPrompt(p);
+    aborter=new AbortController();
+    setBusyUI(true,'⏳ Tasveer ban rahi hai...');
+    $i('imGrid').innerHTML='';
+    let done=0;
+    try{
+      for(let n=0;n<count;n++){
+        const seed=seedBase+n,url=imageUrl(full,seed);
+        const blob=await fetchImage(url,aborter.signal);
+        const item={id:uid(),url,prompt:p,model:$i('imModel').value,date:Date.now(),fav:false,
+          kind:mode==='variations'?'variation':'generated',
+          settings:{style:$i('imStyle').value,ratio:$i('imRatio').value,quality:$i('imQuality').value,seed,negative:$i('imNeg').value,refStrength:$i('imRefStr').value,styleStrength:$i('imStyleStr').value},
+          reference:refs.map(r=>r.name+' ('+r.type+')').join(', ')};
+        recordImage(item);done++;
+        const objUrl=URL.createObjectURL(blob);
+        if(count===1)showResult(item,objUrl);
+        else{
+          const fig=document.createElement('figure');
+          const im=document.createElement('img');im.src=objUrl;im.alt=p;
+          im.onclick=()=>showResult(item,objUrl);
+          const cap=document.createElement('figcaption');cap.textContent='Variation '+(n+1)+' — click karo bara dekhne ke liye';
+          fig.appendChild(im);fig.appendChild(cap);$i('imGrid').appendChild(fig);
+          if(n===0)showResult(item,objUrl);
+        }
+      }
+      setBusyUI(false,'✅ '+done+' tasveer tayyar hai.');
+    }catch(e){
+      const cancelled=aborter&&aborter.signal.aborted;
+      setBusyUI(false,'');
+      $i('imStatus').innerHTML='';
+      const span=document.createElement('span');
+      span.textContent=cancelled?'⏹ Generation cancel kar di gayi.':
+        '❌ Tasveer nahi bani. Wajah: '+(e.name==='AbortError'?'90 sec se zyada waqt laga (timeout)':e.message)+'. Internet check karo.';
+      $i('imStatus').appendChild(span);
+      if(!cancelled)p3btn($i('imStatus'),'↻ Retry',()=>generate(p));
+    }finally{aborter=null;}
+  }
+  $i('imGen').onclick=()=>generate();
+  $i('imCancel').onclick=()=>{if(aborter)aborter.abort();};
+  $i('imCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($i('imPrompt').value).catch(()=>{});alert('Prompt copy ho gaya.');};
+  $i('imEnhance').onclick=async()=>{const p=$i('imPrompt').value.trim();if(!p){alert('Pehle prompt likho.');return;}
+    $i('imEnhance').textContent='⏳ Behtar ho raha hai...';
+    try{const out=await aiText('Improve this image generation prompt. Reply with only the improved English prompt, detailed, no explanation:\n'+p);
+      if(out)$i('imPrompt').value=out;}catch{alert('Prompt behtar nahi hua, internet check karo.');}
+    $i('imEnhance').textContent='✨ Prompt Behtar Karo (AI)';};
+
+  /* Edit tab */
+  $i('imEditFile').onchange=e=>{const f=e.target.files[0];if(!f)return;
+    const r=new FileReader();r.onload=()=>{editOriginal=String(r.result);editResult='';
+      $i('imResult').innerHTML='<img src="'+editOriginal+'" alt="Original">';
+      $i('imEditStatus').textContent='Asal photo lag gayi: '+f.name+' — ye mehfooz rahegi, edit nayi copy par hoga.';};
+    r.readAsDataURL(f);};
+  function showCompare(before,after){
+    $i('imCompare').classList.remove('hidden');
+    $i('cmpBefore').src=before;$i('cmpAfter').src=after;
+    const set=v=>{$i('cmpBefore').style.clipPath='inset(0 '+(100-v)+'% 0 0)';};
+    set(50);$i('cmpRange').value=50;
+    $i('cmpRange').oninput=()=>set($i('cmpRange').value);
+  }
+  function editedItem(dataUrl,label){
+    const item={id:uid(),url:dataUrl,prompt:label,model:'local-edit',date:Date.now(),fav:false,kind:'edited',
+      settings:{edit:$i('imEditOpt').value},reference:'uploaded photo'};
+    recordImage(item);showResult(item,dataUrl);showCompare(editOriginal,dataUrl);
+    $i('imEditStatus').textContent='✅ Edit tayyar hai. Asal photo waisi ki waisi hai. Neeche slider se Before/After dekho.';
+  }
+  $i('imEditAI').onclick=async()=>{
+    if(!editOriginal){alert('Pehle photo upload karo ya History se Edit dabao.');return;}
+    const opt=$i('imEditOpt').value,extra=$i('imEditPrompt').value.trim();
+    const p=opt+(extra?': '+extra:'')+', preserve the main subject and face as much as possible, photorealistic';
+    showTab('create');$i('imPrompt').value=p;$i('imCount').value='1';
+    await generate(p);
+    if(current){markItem(current.id,{kind:'edited'});showCompare(editOriginal,current.url);}
+  };
+  $i('imEditLocal').onclick=()=>{
+    if(!editOriginal){alert('Pehle photo upload karo.');return;}
+    const opt=$i('imEditOpt').value;
+    const img=new Image();img.crossOrigin='anonymous';
+    img.onload=()=>{
+      const c=document.createElement('canvas'),ctx=c.getContext('2d');
+      let W=img.naturalWidth,H=img.naturalHeight;
+      const draw=(filter)=>{ctx.filter=filter||'none';ctx.drawImage(img,0,0,W,H);ctx.filter='none';};
+      if(opt.startsWith('Crop')){const s=Math.min(W,H);c.width=s;c.height=s;
+        ctx.drawImage(img,(W-s)/2,(H-s)/2,s,s,0,0,s,s);}
+      else if(opt.startsWith('Expand')){c.width=Math.round(W*1.4);c.height=Math.round(H*1.4);
+        ctx.filter='blur(30px)';ctx.drawImage(img,-W*0.2,-H*0.2,c.width,c.height);ctx.filter='none';
+        ctx.drawImage(img,W*0.2,H*0.2,W,H);}
+      else if(opt.startsWith('Upscale')){c.width=W*2;c.height=H*2;ctx.imageSmoothingQuality='high';
+        ctx.drawImage(img,0,0,c.width,c.height);}
+      else if(opt==='Blur Background'){c.width=W;c.height=H;
+        ctx.filter='blur(18px)';ctx.drawImage(img,0,0,W,H);ctx.filter='none';
+        ctx.save();ctx.beginPath();ctx.ellipse(W/2,H/2,W*0.32,H*0.42,0,0,Math.PI*2);ctx.clip();
+        ctx.drawImage(img,0,0,W,H);ctx.restore();}
+      else{c.width=W;c.height=H;
+        const filters={'Color Correction':'saturate(1.35) contrast(1.1)','Enhancement':'contrast(1.15) saturate(1.2) brightness(1.05)',
+          'Lighting Adjustment':'brightness(1.18) contrast(1.05)','Photo Restoration':'contrast(1.2) brightness(1.08) saturate(1.1) sepia(0.15)'};
+        draw(filters[opt]||'contrast(1.1) saturate(1.15)');}
+      editResult=c.toDataURL('image/jpeg',0.92);
+      editedItem(editResult,'Local edit: '+opt);
+    };
+    img.onerror=()=>alert('Photo load nahi hui, dobara upload karo.');
+    img.src=editOriginal;
+  };
+
+  /* History / My Images list */
+  function renderList(){
+    const box=$i('imList');if(!box)return;
+    let list=images();
+    if(mode==='mine'){
+      const q=($i('imMineSearch').value||'').toLowerCase(),f=$i('imMineFilter').value;
+      list=list.filter(i=>(!q||i.prompt.toLowerCase().includes(q))&&
+        (!f||(f==='fav'?i.fav:f==='downloaded'?i.downloaded:f==='saved'?i.saved:i.kind===f)));
+      list.sort((a,b)=>$i('imMineSort').value==='name'?a.prompt.localeCompare(b.prompt):b.date-a.date);
+    }else{
+      const q=($i('imHistSearch')?$i('imHistSearch').value:'').toLowerCase();
+      const d=$i('imHistDate')?$i('imHistDate').value:'',m=$i('imHistModel')?$i('imHistModel').value:'';
+      const now=Date.now();
+      list=list.filter(i=>(!q||i.prompt.toLowerCase().includes(q))&&(!m||i.model===m)&&
+        (!d||(d==='today'?now-i.date<86400000:now-i.date<7*86400000)));
+    }
+    box.innerHTML=list.length?'':'<p class="note">Koi tasveer nahi mili. Create tab se pehli tasveer banao.</p>';
+    list.forEach(i=>{
+      const fig=document.createElement('figure');
+      const img=document.createElement('img');img.src=i.url;img.alt=i.prompt;img.loading='lazy';
+      img.onclick=()=>showResult(i,i.url);
+      const cap=document.createElement('figcaption');
+      cap.textContent=(i.fav?'⭐ ':'')+i.prompt.slice(0,50)+' · '+(i.model||'')+' · '+new Date(i.date).toLocaleDateString();
+      const row=document.createElement('div');row.className='row wrap';
+      fig.appendChild(img);fig.appendChild(cap);fig.appendChild(row);
+      p3btn(row,'⬇',async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(i.url)).blob());markItem(i.id,{downloaded:true});}catch{window.open(i.url,'_blank');}});
+      p3btn(row,i.fav?'⭐':'☆',()=>{markItem(i.id,{fav:!i.fav});renderList();});
+      p3btn(row,'💾 Library',()=>{window.addToLibrary({name:i.prompt.slice(0,40)||'image',type:'image',url:i.url,
+        content:'Prompt: '+i.prompt+'\nModel: '+i.model+'\nDate: '+new Date(i.date).toISOString()+'\nSettings: '+JSON.stringify(i.settings||{})});
+        markItem(i.id,{saved:true});alert('Library mein save ho gayi.');});
+      p3btn(row,'↻ Dobara',()=>{showTab('create');$i('imPrompt').value=i.prompt;generate(i.prompt);});
+      p3btn(row,'✏️ Edit',()=>{showTab('edit');editOriginal=i.url;$i('imEditPrompt').value=i.prompt;
+        $i('imResult').innerHTML='<img src="'+i.url+'" alt="Original">';});
+      p3btn(row,'🔀 Variation',()=>{showTab('variations');$i('imPrompt').value=i.prompt;$i('imCount').value='4';generate(i.prompt);});
+      p3btn(row,'🗑',()=>{if(confirm('Ye tasveer delete kar dein?')){saveImages(images().filter(x=>x.id!==i.id));renderList();}});
+      box.appendChild(fig);
+    });
+  }
+  ['imHistSearch','imMineSearch'].forEach(id=>$i(id).oninput=renderList);
+  ['imHistDate','imHistModel','imMineFilter','imMineSort'].forEach(id=>$i(id).onchange=renderList);
+  showTab('create');
+};
+
 /* accent restore */
 try{const st=store.get('muz_settings',{});if(st.accent)document.documentElement.style.setProperty('--accent',st.accent);}catch{}
 })();
