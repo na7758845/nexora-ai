@@ -1328,6 +1328,7 @@ pageImages=function(){
     <button data-tab="variations">🔀 Variations</button><button data-tab="history">🕘 History</button>
     <button data-tab="mine">🖼️ My Images</button><button data-tab="reference">📌 Reference</button>
   </div>
+  <div class="row wrap" style="margin:10px 0"><button class="pbtn primary big" id="imQuickUpload">📷 Apni Picture Upload Karo (Background Change / Edit)</button></div>
   <div class="img-layout">
    <div class="pcard img-controls">
     <section data-sec="create variations">
@@ -1367,8 +1368,8 @@ pageImages=function(){
       <p class="note" id="imStatus"></p>
     </section>
     <section data-sec="edit" class="hidden">
-      <label>Photo upload karo (asal photo mehfooz rahegi, overwrite nahi hogi)</label>
-      <input type="file" id="imEditFile" accept="image/*" class="pinput">
+      <label>Apni picture upload karo — background change/edit ke liye</label>
+      <label class="pbtn primary big" style="display:block;text-align:center;cursor:pointer">📷 PICTURE UPLOAD KARO<input type="file" id="imEditFile" accept="image/*" hidden></label>
       <label>Edit option</label><select id="imEditOpt" class="pinput">${EDITS.map(s=>`<option>${s}</option>`).join('')}</select>
       <label>Edit ki tafseel (prompt)</label>
       <textarea id="imEditPrompt" rows="2" placeholder="Misal: background mein beach laga do, chehra wahi rakho"></textarea>
@@ -1438,6 +1439,7 @@ pageImages=function(){
     renderList(); renderRefs();
   }
   $i('imgTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+  const qu=$i('imQuickUpload'); if(qu)qu.onclick=()=>{showTab('edit');$i('imEditFile').click();};
   $i('imRefStr').oninput=()=>$i('imRefStrVal').textContent=$i('imRefStr').value;
   $i('imStyleStr').oninput=()=>$i('imStyleStrVal').textContent=$i('imStyleStr').value;
 
