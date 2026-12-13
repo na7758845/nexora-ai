@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const els = {
   sidebar: $('sidebar'), overlay: $('overlay'), history: $('history'),
   welcome: $('welcome'), messages: $('messages'), chatWrap: $('chatWrap'),
-  input: $('input'), send: $('sendBtn'), stop: $('stopBtn'),
+  input: $('input'), send: $('sendBtn'), stop: $('stopBtn'), mic: $('micBtn'),
   search: $('searchInput'), statusDot: $('statusDot'), statusText: $('statusText'),
   modeLabel: $('modeLabel'),
 };
@@ -296,3 +296,25 @@ fetch('/api/health')
 renderHistory();
 renderMessages();
 els.input.focus();
+
+/* Voice input: mic dabao, bolo, alfaaz dabbe mein aa jayenge (Chrome). */
+(function initVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || !els.mic) { if (els.mic) els.mic.style.display = 'none'; return; }
+  const rec = new SR();
+  rec.lang = 'ur-PK';
+  rec.interimResults = true;
+  let listening = false;
+  rec.onresult = (e) => {
+    let text = '';
+    for (const r of e.results) text += r[0].transcript;
+    els.input.value = text;
+    els.input.dispatchEvent(new Event('input'));
+  };
+  rec.onend = () => { listening = false; els.mic.classList.remove('listening'); };
+  rec.onerror = () => { listening = false; els.mic.classList.remove('listening'); };
+  els.mic.addEventListener('click', () => {
+    if (listening) { rec.stop(); return; }
+    try { rec.start(); listening = true; els.mic.classList.add('listening'); } catch {}
+  });
+})();

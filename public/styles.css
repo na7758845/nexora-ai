@@ -113,6 +113,8 @@ body.light .bubble pre{background:#141a33}
 .composer textarea{flex:1;border:0;outline:none;resize:none;background:transparent;color:var(--text);
   font-family:inherit;font-size:15.5px;line-height:1.55;max-height:170px;padding:7px 0}
 .composer textarea::placeholder{color:var(--muted)}
+#micBtn{flex:0 0 46px;width:46px;height:46px;border:1px solid var(--border);border-radius:14px;font-size:19px;background:var(--panel);color:var(--text)}
+#micBtn.listening{background:#e11d48;color:#fff}
 #sendBtn,#stopBtn{flex:0 0 46px;width:46px;height:46px;border:0;border-radius:14px;color:#fff;font-size:19px;background:var(--grad)}
 #stopBtn{background:#dc2626;font-size:15px}
 #sendBtn:disabled{opacity:.45;cursor:not-allowed}
