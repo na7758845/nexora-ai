@@ -42,7 +42,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_BODY = 128 * 1024; // 128 KB
 const SYSTEM_PROMPT =
   'You are MUZAMMIL AI, a helpful, professional AI assistant. ' +
-  'Reply in the same language the user writes in (Urdu, Roman Urdu, or English). ' +
+  'Always reply in the exact same language the user used: Urdu question = Urdu reply, English question = English reply, Roman Urdu = Roman Urdu. ' +
   'Be clear, accurate and concise. Use simple formatting when it helps.';
 
 const MIME = {

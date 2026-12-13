@@ -16,7 +16,7 @@ const MODEL = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3
 const BASE_URL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
 const SYSTEM_PROMPT =
   'You are MUZAMMIL AI, a helpful, professional AI assistant. ' +
-  'Reply in the same language the user writes in (Urdu, Roman Urdu, or English). ' +
+  'Always reply in the exact same language the user used: Urdu question = Urdu reply, English question = English reply, Roman Urdu = Roman Urdu. ' +
   'Be clear, accurate and concise. Use simple formatting when it helps.';
 
 function cleanMessages(input) {

@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const els = {
   sidebar: $('sidebar'), overlay: $('overlay'), history: $('history'),
   welcome: $('welcome'), messages: $('messages'), chatWrap: $('chatWrap'),
-  input: $('input'), send: $('sendBtn'), stop: $('stopBtn'), mic: $('micBtn'), lang: $('langBtn'), plus: $('plusBtn'), file: $('fileInput'), voice: $('voiceBtn'), preview: $('attachPreview'),
+  input: $('input'), send: $('sendBtn'), stop: $('stopBtn'), mic: $('micBtn'), plus: $('plusBtn'), file: $('fileInput'), voice: $('voiceBtn'), preview: $('attachPreview'),
   search: $('searchInput'), statusDot: $('statusDot'), statusText: $('statusText'),
   modeLabel: $('modeLabel'),
 };
@@ -276,7 +276,7 @@ async function sendMessage() {
     aborter = null;
     setBusy(false);
     chat.messages.push({ role: 'assistant', content: reply });
-    if (voiceMode && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(reply.replace(/[*#`]/g,'')); u.lang = (localStorage.getItem('voice_lang') || 'ur-PK'); speechSynthesis.speak(u); }
+    if (voiceMode && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(reply.replace(/[*#`]/g,'')); u.lang = /[\u0600-\u06FF]/.test(reply) ? 'ur-PK' : 'en-US'; speechSynthesis.speak(u); }
     saveChats(); renderMessages();
     els.input.focus();
   }
@@ -306,9 +306,7 @@ els.input.focus();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR || !els.mic) { if (els.mic) els.mic.style.display = 'none'; return; }
   const rec = new SR();
-  rec.lang = localStorage.getItem('voice_lang') || 'ur-PK';
-  const showLang = () => { if (els.lang) els.lang.textContent = rec.lang === 'ur-PK' ? 'UR' : 'EN'; };
-  showLang();
+  rec.lang = 'ur-PK';
   if (els.lang) els.lang.addEventListener('click', () => { rec.lang = rec.lang === 'ur-PK' ? 'en-US' : 'ur-PK'; localStorage.setItem('voice_lang', rec.lang); showLang(); });
   rec.interimResults = true;
   let listening = false;
@@ -348,3 +346,8 @@ if (els.voice) els.voice.addEventListener('click', () => {
 document.querySelectorAll('.side-menu [data-prompt]').forEach((b) => b.addEventListener('click', () => { els.input.value = b.dataset.prompt; sendMessage(); }));
 const libBtn = $('libraryBtn'); if (libBtn) libBtn.addEventListener('click', () => { const e = $('exportBtn'); if (e) e.click(); });
 const cusBtn = $('customizeBtn'); if (cusBtn) cusBtn.addEventListener('click', () => { const t = $('themeBtn'); if (t) t.click(); });
+/* ChatGPT jaisa: khaali dabbe par voice button, likhne par bhejne wala teer */
+(function sendVoiceToggle(){
+  const upd=()=>{ const has=els.input.value.trim().length>0; els.send.classList.toggle('hidden',!has); if(els.voice) els.voice.classList.toggle('hidden',has); };
+  els.input.addEventListener('input',upd); upd();
+})();
