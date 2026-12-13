@@ -3,7 +3,7 @@ function envKey(){for(const n of Object.keys(process.env)){const k=n.replace(/[^
 const API_KEY=envKey();
 const MODEL=(process.env.GEMINI_MODEL||'gemini-3.5-flash-lite').trim();
 module.exports=async(req,res)=>{
-  if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
+  if(req.method!=='POST')return res.status(405).json({error:'Method not allowed: '+req.method});
   let body=req.body; if(typeof body==='string'){try{body=JSON.parse(body);}catch{body={};}}
   const audio=body&&body.audio, mime=(body&&body.mime)||'audio/webm';
   if(!audio||typeof audio!=='string')return res.status(400).json({error:'Awaz nahi mili.'});
