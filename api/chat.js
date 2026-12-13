@@ -1,6 +1,17 @@
 'use strict';
 /* Vercel serverless version of the NEXORA AI chat API (same behaviour as server.js). */
-const API_KEY = (process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+/* Accept the key under common spellings too (e.g. Gemini_API_key), not only GEMINI_API_KEY. */
+function envKey() {
+  for (const name of Object.keys(process.env)) {
+    const normalized = name.replace(/[^a-z0-9]/gi, '').toUpperCase();
+    if (normalized === 'GEMINIAPIKEY' || normalized === 'OPENAIAPIKEY') {
+      const value = (process.env[name] || '').trim();
+      if (value) return value;
+    }
+  }
+  return '';
+}
+const API_KEY = envKey();
 const MODEL = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.8-flash').trim();
 const BASE_URL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
 const SYSTEM_PROMPT =
