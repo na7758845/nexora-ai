@@ -47,31 +47,70 @@ els.overlay.addEventListener('click', closeSidebar);
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-// Chhota sa safe markdown: code block, bold, inline code, list, line break
+function highlightCode(code){
+  return code
+    .replace(/(\/\/[^\n]*)/g,'$1')
+    .replace(/(&quot;[^&]*?&quot;|&#39;[^&]*?&#39;)/g,'<span class="tok-str">$1</span>')
+    .replace(/\b(const|let|var|function|return|if|else|for|while|class|import|from|export|new|await|async|def|print|public|static|void|int|string|bool|true|false|null|None|True|False)\b/g,'<span class="tok-kw">$1</span>')
+    .replace(/\b(\d+(?:\.\d+)?)\b/g,'<span class="tok-num">$1</span>')
+    .replace(/([^]*)/g,'<span class="tok-com">$1</span>');
+}
 function renderMarkdown(text) {
   const blocks = [];
-  let html = escapeHtml(text).replace(/```[a-zA-Z]*\n?([\s\S]*?)```/g, (_, code) => {
-    blocks.push('<pre><code>' + code.replace(/\n$/, '') + '</code></pre>');
-    return '\u0001' + (blocks.length - 1) + '\u0001';
+  let html = escapeHtml(text);
+  html = html.replace(/\$\$([\s\S]*?)\$\$/g, (_, m) => {
+    blocks.push('<div class="math-block">' + m.trim() + '</div>');
+    return '' + (blocks.length - 1) + '';
+  });
+  html = html.replace(/```([a-zA-Z0-9+#-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    const clean = code.replace(/\n$/, '');
+    blocks.push('<div class="code-wrap"><div class="code-head"><span>' + (lang || 'code') + '</span>' +
+      '<button type="button" class="code-copy">Copy</button></div><pre><code>' + highlightCode(clean) + '</code></pre></div>');
+    return '' + (blocks.length - 1) + '';
   });
   html = html
+    .replace(/\$([^$\n]+)\$/g, '<span class="math-inline">$1</span>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/`([^`]+)`/g, '<code>$1</code>');
   const lines = html.split('\n');
   let out = '', inList = false;
-  for (const line of lines) {
+  const isTableRow = (l) => /^\s*\|.*\|\s*$/.test(l);
+  const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (isTableRow(line) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+      if (inList) { out += '</ul>'; inList = false; }
+      out += '<table><thead><tr>' + cells(line).map(c => '<th>' + c + '</th>').join('') + '</tr></thead><tbody>';
+      i += 2;
+      while (i < lines.length && isTableRow(lines[i])) {
+        out += '<tr>' + cells(lines[i]).map(c => '<td>' + c + '</td>').join('') + '</tr>';
+        i++;
+      }
+      i--;
+      out += '</tbody></table>';
+      continue;
+    }
     const li = line.match(/^\s*(?:[-*]|\d+[.)])\s+(.*)$/);
     if (li) {
       if (!inList) { out += '<ul>'; inList = true; }
       out += '<li>' + li[1] + '</li>';
     } else {
       if (inList) { out += '</ul>'; inList = false; }
-      if (line.trim()) out += '<p>' + line + '</p>';
+      if (/^\u0001\d+\u0001$/.test(line.trim())) out += line.trim();
+      else if (line.trim()) out += '<p>' + line + '</p>';
     }
   }
   if (inList) out += '</ul>';
-  return out.replace(/\u0001(\d+)\u0001/g, (_, i) => blocks[Number(i)] || '');
+  return out.replace(/(\d+)/g, (_, i) => blocks[Number(i)] || '');
 }
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('.code-copy');
+  if (!b) return;
+  const code = b.closest('.code-wrap').querySelector('code').innerText;
+  try { await navigator.clipboard.writeText(code); b.textContent = 'Copied ✓'; }
+  catch { b.textContent = 'Copy nahi hua'; }
+  setTimeout(() => b.textContent = 'Copy', 1400);
+});
 
 function scrollBottom() { els.chatWrap.scrollTop = els.chatWrap.scrollHeight; }
 
@@ -84,7 +123,7 @@ function messageEl(role, content, idx) {
   const col = document.createElement('div');
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
-  bubble.innerHTML = content ? renderMarkdown(content) : '<span class="typing"><i></i><i></i><i></i></span>';
+  bubble.innerHTML = content ? renderMarkdown(content) : '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">Soch raha hai...</span>';
   col.appendChild(bubble);
   if (content && idx !== undefined) {
     const actions = document.createElement('div');
@@ -389,9 +428,48 @@ els.input.focus();
 
 /* Plus: photo bhejo */
 if (els.plus && els.file) {
-  els.plus.addEventListener('click', () => els.file.click());
-  els.file.addEventListener('change', () => {
-    const f = els.file.files && els.file.files[0];
+  els.plus.addEventListener('click', () => { $('plusMenu').classList.toggle('hidden'); });
+  document.querySelectorAll('#plusMenu [data-plus]').forEach(b => b.addEventListener('click', () => {
+    $('plusMenu').classList.add('hidden');
+    const k = b.dataset.plus;
+    if (k === 'photo') $('photoInput').click();
+    else if (k === 'files') els.file.click();
+    else if (k === 'camera') $('cameraInput').click();
+    else if (k === 'documents') $('docInput').click();
+    else if (k === 'create-image') document.querySelector('[data-page=images]').click();
+    else if (k === 'library') openLibraryPicker();
+  }));
+  ['photoInput','cameraInput','docInput'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', () => { if (el.files && el.files[0]) handleAttachFile(el.files[0]); }); });
+  function openLibraryPicker() {
+    let lib = []; try { lib = JSON.parse(localStorage.getItem('muz_library') || '[]'); } catch {}
+    const items = lib.filter(i => (i.type === 'image' && (i.url || i.dataUrl)) || i.content);
+    $('libraryPicker').classList.remove('hidden');
+    const list = $('libPickerList');
+    list.innerHTML = items.length ? '' : '<p class="note">Library khaali hai. Pehle Library ya Images Studio se kuch save karo.</p>';
+    items.forEach(i => {
+      const d = document.createElement('div'); d.className = 'prow';
+      d.innerHTML = (i.type === 'image' ? '<img class="thumb" src="' + (i.url || i.dataUrl) + '">' : '<span class="fileico">📄</span>') +
+        '<div class="grow"><strong></strong><small>' + i.type + '</small></div>';
+      d.querySelector('strong').textContent = i.name;
+      const b = document.createElement('button'); b.className = 'pbtn small'; b.textContent = 'Attach Karo';
+      b.onclick = async () => {
+        $('libraryPicker').classList.add('hidden');
+        if (i.type === 'image') {
+          if (i.dataUrl) { attachedImage = i.dataUrl; }
+          else { try { const r = await fetch(i.url); const blob = await r.blob(); attachedImage = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsDataURL(blob); }); } catch { els.input.value = (els.input.value + ' ' + i.url).trim(); autoGrow(); return; } }
+          els.preview.innerHTML = '<img alt="Photo" src="' + attachedImage + '">'; els.preview.classList.remove('hidden');
+        } else {
+          els.input.value = (els.input.value + '\n\n[Library: ' + i.name + ']\n' + String(i.content).slice(0, 6000)).trim(); autoGrow();
+        }
+        els.input.focus();
+      };
+      d.appendChild(b); list.appendChild(d);
+    });
+  }
+  $('libPickerClose').addEventListener('click', () => $('libraryPicker').classList.add('hidden'));
+  document.addEventListener('click', (e) => { if (!e.target.closest('#plusMenu') && !e.target.closest('#plusBtn')) $('plusMenu').classList.add('hidden'); });
+  els.file.addEventListener('change', () => handleAttachFile(els.file.files && els.file.files[0]));
+  function handleAttachFile(f) {
     if (!f) return;
     if (f.type.startsWith('image/')) {
       const r = new FileReader();
@@ -404,7 +482,7 @@ if (els.plus && els.file) {
       r.onload = () => { if(window.addToLibrary) window.addToLibrary({name:f.name,type:f.type.includes('pdf')?'pdf':'document',dataUrl:String(r.result||'')}); els.input.value=(els.input.value+' [File attach: '+f.name+' — Library mein save ho gayi. PDF/Word ka text parhne ke liye uska text paste karo ya txt file bhejo.]').trim(); autoGrow(); els.input.focus(); };
       r.readAsDataURL(f);
     }
-  });
+  }
 }
 /* Voice call button: bolo, jawab awaz mein suno */
 if (els.voice) els.voice.addEventListener('click', () => {
@@ -434,6 +512,47 @@ $('callMute').addEventListener('click', (e) => {
   const upd=()=>{ const has=els.input.value.trim().length>0; els.send.classList.toggle('hidden',!has); };
   els.input.addEventListener('input',upd); upd();
 })();
+
+
+/* Sidebar collapse (desktop) */
+if (localStorage.getItem('muz_sidebar_collapsed') === '1') document.body.classList.add('sidebar-collapsed');
+$('collapseBtn').addEventListener('click', () => {
+  if (window.innerWidth <= 820) { els.sidebar.classList.add('open'); els.overlay.classList.add('show'); return; }
+  document.body.classList.toggle('sidebar-collapsed');
+  localStorage.setItem('muz_sidebar_collapsed', document.body.classList.contains('sidebar-collapsed') ? '1' : '0');
+});
+/* Image zoom modal */
+window.openZoom = function(src){ $('zoomImg').src = src; $('zoomImg').classList.remove('zoomed'); $('zoomModal').classList.remove('hidden'); };
+$('zoomClose').addEventListener('click', () => $('zoomModal').classList.add('hidden'));
+$('zoomImg').addEventListener('click', (e) => e.currentTarget.classList.toggle('zoomed'));
+$('zoomModal').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden'); });
+/* Model menu */
+const MODEL_INFO = [
+  ['⚡ Fast Model','Tez, mukhtasar jawab. Rozana sawalon ke liye.','fast'],
+  ['🚀 Advanced Model','Tafseeli, high-quality jawab.','advanced'],
+  ['🧠 Reasoning Model','Step by step soch kar jawab — maths, planning, mushkil sawal.','reasoning'],
+  ['🖼️ Image Model','Tasveer banana — Images Studio khulega (Pollinations service).','image'],
+  ['🎙️ Voice Model','Awaz mein baat — Voice Mode khulega (browser ki awaz).','voice'],
+  ['🔎 Research Model','Report style tafseeli jawab — Deep Research mode.','research'],
+];
+$('modelInfoBtn').addEventListener('click', () => {
+  $('modelList').innerHTML = MODEL_INFO.map(m =>
+    '<div class="prow"><div class="grow"><strong>' + m[0] + '</strong><small>' + m[1] + '</small></div>' +
+    '<button class="pbtn small" data-model="' + m[2] + '">Chuno</button></div>').join('');
+  $('modelList').querySelectorAll('[data-model]').forEach(b => b.onclick = () => {
+    $('modelModal').classList.add('hidden');
+    $('modelSelect').value = b.dataset.model;
+    $('modelSelect').dispatchEvent(new Event('change'));
+  });
+  $('modelModal').classList.remove('hidden');
+});
+$('modelClose').addEventListener('click', () => $('modelModal').classList.add('hidden'));
+$('modelSelect').addEventListener('change', (e) => {
+  const v = e.target.value;
+  if (v === 'image') { document.querySelector('[data-page=images]').click(); e.target.value = 'fast'; }
+  else if (v === 'voice') { document.querySelector('[data-page=voice]').click(); e.target.value = 'fast'; }
+  else if (v === 'research') { if (promptMode !== 'deep') $('deepResearchBtn').click(); }
+});
 
 /* ================= MUZAMMIL AI Platform pages ================= */
 (function platform(){
@@ -475,11 +594,18 @@ $('chatMenuBtn').onclick=()=>{const c=activeChat();if(c)window.chatOptions(c);el
 function pageImages(){
   const hist=store.get('muz_images',[]);
   panel.innerHTML=head('🖼️ Images Studio','Tasveer banao, edit prompt do, download karo, Library mein save karo.')+`
+  <div class="tabs" id="imgTabs">
+    <button data-tab="create" class="active">✨ Create</button><button data-tab="edit">✏️ Edit</button>
+    <button data-tab="variations">🔀 Variations</button><button data-tab="history">🕘 History</button>
+    <button data-tab="mine">🖼️ My Images</button><button data-tab="reference">📌 Reference</button>
+  </div>`+`
   <div class="pgrid"><div class="pcard">
     <label>Tasveer ki tafseel (prompt)</label><textarea id="imgPrompt" rows="3" placeholder="Misal: paharon mein sunset, ek chhota sa ghar"></textarea>
     <label>Style</label><select id="imgStyle"><option>Realistic Photography</option><option>3D Image</option><option>Anime</option><option>Cartoon</option><option>Logo Design</option><option>Poster Design</option><option>Social Media Graphic</option><option>YouTube Thumbnail</option><option>Profile Picture</option><option>Artistic Painting</option></select>
     <label>Size (Aspect Ratio)</label><select id="imgRatio"><option value="1024x1024">1:1 Square</option><option value="1280x720">16:9 Wide</option><option value="720x1280">9:16 Mobile</option><option value="1024x768">4:3</option></select>
     <label>Quality</label><select id="imgQuality"><option value="">Normal</option><option value=", ultra detailed, high quality">High Quality</option></select>
+    <label>Kitni tasveerein (Number)</label><select id="imgCount"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+    <label>Resolution</label><select id="imgRes"><option value="1">Normal</option><option value="1.5">High (bara size)</option><option value="0.75">Small (tez)</option></select>
     <label>Reference photo (edit/variation ke liye)</label><input type="file" id="imgRef" accept="image/*">
     <div id="imgRefPrev"></div>
     <label>Edit option</label><select id="imgEdit"><option value="">Nayi tasveer</option><option>Background change karo</option><option>Background remove karo</option><option>Object remove karo</option><option>Object add karo</option><option>Enhance / quality behtar karo</option><option>Style badlo (restyle)</option><option>Variation banao</option></select>
@@ -493,10 +619,22 @@ function pageImages(){
     const p=$('imgPrompt').value.trim();if(!p){alert('Pehle tasveer ki tafseel likho.');return;}
     const [w,h]=$('imgRatio').value.split('x');
     const full=`${$('imgEdit').value?$('imgEdit').value+': ':''}${p}, ${$('imgStyle').value}${$('imgQuality').value}${refName?', based on reference photo':''}`;
+    const count=Number($('imgCount').value)||1, scale=Number($('imgRes').value)||1;
+    const W=Math.round(w*scale),H=Math.round(h*scale);
     const seed=Math.floor(Math.random()*999999);
-    const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(full)}?width=${w}&height=${h}&seed=${seed}&nologo=true`;
+    const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(full)}?width=${W}&height=${H}&seed=${seed}&nologo=true`;
+    if(count>1){$('imgResult').innerHTML='<p>⏳ '+count+' tasveerein ban rahi hain...</p>';
+      const grid=document.createElement('div');grid.className='img-grid';
+      for(let n=0;n<count;n++){const u2=`https://image.pollinations.ai/prompt/${encodeURIComponent(full)}?width=${W}&height=${H}&seed=${seed+n}&nologo=true`;
+        const im=new Image();im.crossOrigin='anonymous';im.src=u2;im.onclick=()=>window.openZoom(u2);
+        const fig=document.createElement('figure');fig.appendChild(im);grid.appendChild(fig);
+        im.onload=()=>{const hh=store.get('muz_images',[]);hh.unshift({url:u2,prompt:p,date:Date.now()});store.set('muz_images',hh.slice(0,50));pageImagesRefreshHist();};}
+      $('imgResult').innerHTML='';$('imgResult').appendChild(grid);
+      $('imgActions').innerHTML='<p class="note">Tasveer par click karo zoom ke liye. History se download/save bhi ho sakta hai.</p>';
+      return;}
     $('imgResult').innerHTML='<p>⏳ Tasveer ban rahi hai, thoda intezar karo...</p>';
     const img=new Image();img.crossOrigin='anonymous';
+    img.onclick=()=>window.openZoom(url);
     img.onload=()=>{$('imgResult').innerHTML='';$('imgResult').appendChild(img);
       const hist2=store.get('muz_images',[]);hist2.unshift({url,prompt:p,date:Date.now()});store.set('muz_images',hist2.slice(0,50));
       $('imgActions').innerHTML='';
@@ -510,7 +648,18 @@ function pageImages(){
     img.onerror=()=>{$('imgResult').innerHTML='<p>❌ Tasveer nahi bani. Internet check karke dobara koshish karo.</p>';};
     img.src=url;
   };
-  function pageImagesRefreshHist(){const hist2=store.get('muz_images',[]);$('imgHist').innerHTML=hist2.map(i=>`<figure><img src="${i.url}"><figcaption>${esc(i.prompt.slice(0,60))}</figcaption></figure>`).join('');}
+  function pageImagesRefreshHist(){const hist2=store.get('muz_images',[]);$('imgHist').innerHTML=hist2.map(i=>`<figure><img src="${i.url}"><figcaption>${esc(i.prompt.slice(0,60))}</figcaption></figure>`).join('');
+    $('imgHist').querySelectorAll('img').forEach(im=>im.onclick=()=>window.openZoom(im.src));}
+  pageImagesRefreshHist();
+  $('imgTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+    $('imgTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
+    const t=b.dataset.tab;
+    if(t==='create'){$('imgEdit').value='';$('imgPrompt').focus();window.scrollTo(0,0);panel.scrollTop=0;}
+    else if(t==='edit'){$('imgEdit').value='Background change karo';$('imgRef').focus();alert('Reference photo chuno, edit option select karo, phir Tasveer Banao dabao.');}
+    else if(t==='variations'){$('imgEdit').value='Variation banao';$('imgCount').value='4';alert('Variation mode: 4 tasveerein banein gi. Prompt likh kar Tasveer Banao dabao.');}
+    else if(t==='history'||t==='mine'){$('imgHist').scrollIntoView({behavior:'smooth'});}
+    else if(t==='reference'){$('imgRef').click();}
+  });
 }
 
 /* ---------- Library ---------- */
@@ -635,19 +784,75 @@ function pageProjects(){
   render();
 }
 
-/* ---------- Remote (honest) ---------- */
+/* ---------- Remote / AI Agent ---------- */
 function pageRemote(){
-  const sessions=store.get('muz_remote_sessions',[]);
-  panel.innerHTML=head('📡 Remote Workspace','Sach ye hai: abhi koi remote backend connect nahi hai, is liye dusre device ko control karna mumkin nahi. Neeche sirf isi device ki maloomat aur local sessions hain — koi jaali remote nahi dikhaya jayega.')+`
-  <div class="pgrid"><div class="pcard"><h3 class="ph3">Is Device ki Maloomat</h3>
-    <p class="note">Browser: ${esc(navigator.userAgent.slice(0,90))}<br>Language: ${esc(navigator.language)}<br>Online: ${navigator.onLine?'✅ Haan':'❌ Nahi'}<br>Screen: ${screen.width}×${screen.height}</p>
-    <button class="pbtn" id="rmStart">▶ Local Session Shuru Karo</button>
-    <button class="pbtn" id="rmStop">⏹ Session Band Karo</button>
-    <p class="note">Remote chahiye to pehle backend/agent connect karna hoga (misal: apne computer par agent software + secure login). Wo setup ho jaye to yahan connect ho sakega.</p>
-  </div><div class="pcard"><h3 class="ph3">Session History (local)</h3><div id="rmList" class="plist"></div></div></div>`;
-  const render=()=>{const s=store.get('muz_remote_sessions',[]);$('rmList').innerHTML=s.length?s.map(x=>`<div class="prow"><div class="grow"><strong>${esc(x.status)}</strong><small>${new Date(x.date).toLocaleString()}</small></div></div>`).join(''):'<p class="note">Koi session nahi.</p>';};
-  $('rmStart').onclick=()=>{const s=store.get('muz_remote_sessions',[]);s.unshift({status:'Local session shuru (sirf ye device)',date:Date.now()});store.set('muz_remote_sessions',s);render();};
-  $('rmStop').onclick=()=>{const s=store.get('muz_remote_sessions',[]);s.unshift({status:'Session band',date:Date.now()});store.set('muz_remote_sessions',s);render();};
+  const perms=store.get('muz_agent_perms',{confirm:true,files:true,web:false});
+  panel.innerHTML=head('🤖 Remote / AI Agent','Agent task do — AI plan bana kar step by step kaam karega aur result dega. Sach: ye agent tumhare device ya dusre computer ko control nahi karta, koi remote backend connect nahi hai. Kaam sirf AI jawab/research/document ki surat mein hota hai.')+`
+  <div class="pgrid"><div class="pcard"><h3 class="ph3">Naya Agent Task</h3>
+    <label>Task likho</label><textarea id="agTask" rows="4" placeholder="Misal: Mere online karobar ke liye 7 din ka marketing plan banao"></textarea>
+    <label class="check"><input type="checkbox" id="agConfirm" ${perms.confirm?'checked':''}> Sensitive kaam se pehle mujh se poochho</label>
+    <label class="check"><input type="checkbox" id="agFiles" ${perms.files?'checked':''}> Library files istemal kar sakta hai</label>
+    <label class="check"><input type="checkbox" id="agWeb" ${perms.web?'checked':''}> Web research mode (live web nahi, AI maloomat)</label>
+    <button class="pbtn primary" id="agRun">▶ Task Chalao</button>
+    <p class="note">Device: ${esc(navigator.platform||'')} · Online: ${navigator.onLine?'✅':'❌'} · Screen: ${screen.width}×${screen.height}</p>
+  </div><div class="pcard"><h3 class="ph3">Tasks (Running / Completed / Failed)</h3><div id="agList" class="plist"></div></div></div>`;
+  let aborter2=null;
+  const savePerms=()=>store.set('muz_agent_perms',{confirm:$('agConfirm').checked,files:$('agFiles').checked,web:$('agWeb').checked});
+  ['agConfirm','agFiles','agWeb'].forEach(id=>$(id).onchange=savePerms);
+  const render=()=>{
+    const tasks=store.get('muz_agent_tasks',[]);
+    $('agList').innerHTML=tasks.length?'':'<p class="note">Abhi koi task nahi. Left side se pehla task chalao.</p>';
+    tasks.forEach(t=>{
+      const d=document.createElement('div');d.className='prow';
+      const pct=t.status==='completed'?100:t.status==='running'?60:t.status==='failed'?100:20;
+      d.innerHTML=`<div class="grow"><strong>${t.status==='running'?'⏳':t.status==='completed'?'✅':t.status==='failed'?'❌':'⏸'} ${esc(t.title)}</strong>
+        <small>${t.status} · ${new Date(t.date).toLocaleString()}</small>
+        <div class="task-progress"><i style="width:${pct}%"></i></div>
+        ${t.result?`<small>${esc(t.result.slice(0,300))}${t.result.length>300?'…':''}</small>`:''}</div>`;
+      const mk=(label,fn)=>{const b=document.createElement('button');b.className='pbtn small';b.textContent=label;b.onclick=fn;d.appendChild(b);};
+      if(t.status==='running')mk('⏹ Stop',()=>{if(aborter2)aborter2.abort();});
+      if(t.status==='failed'||t.status==='stopped')mk('↻ Resume',()=>runTask(t));
+      if(t.result){mk('Chat mein Kholo',()=>{openPage('home');activeId=null;renderMessages();els.input.value='Is agent task ke result par aage kaam karo:\n\n'+t.result.slice(0,3000);autoGrow();els.input.focus();});
+        mk('⬇ Result',()=>download('agent-task.txt',new Blob([t.title+'\n\n'+t.result],{type:'text/plain'})));}
+      mk('🗑',()=>{store.set('muz_agent_tasks',store.get('muz_agent_tasks',[]).filter(x=>x.id!==t.id));render();});
+      $('agList').appendChild(d);
+    });
+  };
+  async function runTask(task){
+    const tasks=store.get('muz_agent_tasks',[]);
+    let t=tasks.find(x=>x.id===task.id);
+    if(!t){t=task;tasks.unshift(t);}
+    t.status='running';t.date=Date.now();store.set('muz_agent_tasks',tasks);render();
+    aborter2=new AbortController();
+    let context='';
+    if($('agFiles').checked){const lib=store.get('muz_library',[]).filter(i=>i.content).slice(0,3);
+      if(lib.length)context='\n\nLibrary files ka content:\n'+lib.map(i=>'['+i.name+'] '+String(i.content).slice(0,1500)).join('\n');}
+    const prompt='Tum MUZAMMIL AI Agent ho. Ye task multi-step tareeqay se mukammal karo:\n\nTASK: '+t.title+context+
+      '\n\nPehle chhota sa plan (steps) likho, phir har step ka kaam karke final result do. '+
+      ($('agWeb').checked?'Research style mein tafseel do, jaali sources mat banao. ':'')+
+      'Aakhir mein "✅ Task Mukammal" likho.';
+    try{
+      const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({messages:[{role:'user',content:prompt}]}),signal:aborter2.signal});
+      if(!res.ok)throw new Error('Server se jawab nahi aaya ('+res.status+')');
+      const reader=res.body.getReader(),dec=new TextDecoder();let buf='',out='';
+      for(;;){const{done,value}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});
+        const lines=buf.split('\n');buf=lines.pop()||'';
+        for(const line of lines){const s=line.trim();if(!s.startsWith('data:'))continue;const p=s.slice(5).trim();if(p==='[DONE]')continue;
+          try{const j=JSON.parse(p);if(j.error)throw new Error(j.error);if(j.delta){out+=j.delta;t.result=out;render();}}catch(e){if(e.message&&!/JSON|Unexpected/.test(e.message))throw e;}}}
+      if(!out.trim())throw new Error('Khaali jawab aaya');
+      t.status='completed';t.result=out;
+    }catch(e){
+      t.status=(e.name==='AbortError')?'stopped':'failed';
+      t.result=(t.result||'')+'\n['+(e.name==='AbortError'?'Task rok diya gaya':'Masla: '+e.message)+']';
+    }
+    aborter2=null;store.set('muz_agent_tasks',tasks);render();
+  }
+  $('agRun').onclick=()=>{
+    const title=$('agTask').value.trim();if(!title){alert('Pehle task likho.');return;}
+    if($('agConfirm').checked&&!confirm('Agent ye task chalaye?\n\n'+title))return;
+    savePerms();runTask({id:uid(),title,status:'pending',date:Date.now(),result:''});
+  };
   render();
 }
 
@@ -661,6 +866,13 @@ const CATALOG=[
  ['Image Artist','Image','Tasveer ke prompt aur design ideas','Tum image prompt expert ho. English mein tafseeli image prompt do.'],
  ['Marketing Wala','Marketing','Ads, social media aur sales','Tum marketing expert ho. Viral ideas aur ad copy do.'],
  ['Sehat Dost','Productivity','Routine, sehat aur achi aadatein','Tum sehat aur routine ke coach ho. Asaan practical plan do.'],
+ ['Design Wala','Design','Logo, poster aur design ideas','Tum graphic designer ho. Design ideas aur image prompts do.'],
+ ['Data Analyst','Data Analysis','Numbers, table aur report samjhao','Tum data analyst ho. Data ko table aur asaan khulasay mein samjhao.'],
+ ['Tarjuman','Translation','Urdu, English aur dusri zubanon mein tarjuma','Tum translator ho. Sirf tarjuma do, matlab wahi rakho.'],
+ ['Social Media Star','Social Media','Facebook, Instagram, TikTok posts','Tum social media expert ho. Viral post ideas, captions aur hashtags do.'],
+ ['Personal Dost','Personal Assistants','Rozana kaam, yaad dehani aur plan','Tum personal assistant ho. Din ka plan aur kaam ki list banao.'],
+ ['⭐ Featured: Business Guru','Featured','Sab se zyada istemal hone wala assistant','Tum business expert ho. Practical mashwaray do.'],
+ ['🔥 Popular: Writer Sahab','Popular','Logon ka pasandeeda writing assistant','Tum professional writer ho. Dilchasp likho.'],
 ];
 function pageExplore(){
   panel.innerHTML=head('✨ Explore AI','Assistant chuno aur foran chat shuru karo.')+`
@@ -678,7 +890,12 @@ function pageExplore(){
         if(!a){a={id:uid(),name:c[0],description:c[2],instructions:c[3],style:'Professional',language:'Auto (sawal wali zuban)'};l.push(a);store.set('muz_assistants',l);}
         localStorage.setItem('muz_active_assistant',a.id);openPage('home');activeId=null;renderMessages();
         els.input.value='Assalam-o-Alaikum! Apna taaruf karao aur batao tum meri kya madad kar sakte ho.';sendMessage();};
-      d.appendChild(b);$('exGrid').appendChild(d);});
+      const row=document.createElement('div');row.className='row';
+      const sv=document.createElement('button');sv.className='pbtn small';sv.textContent='💾 Save';
+      sv.onclick=()=>{const l=store.get('muz_assistants',[]);if(!l.find(x=>x.name===c[0])){l.push({id:uid(),name:c[0],description:c[2],instructions:c[3],style:'Professional',language:'Auto (sawal wali zuban)'});store.set('muz_assistants',l);}alert(c[0]+' Customize mein save ho gaya.');};
+      const sh=document.createElement('button');sh.className='pbtn small';sh.textContent='↗ Share';
+      sh.onclick=async()=>{const t='MUZAMMIL AI Assistant: '+c[0]+' — '+c[2]+'\n'+location.href;if(navigator.share)await navigator.share({title:c[0],text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);alert('Copy ho gaya.');}};
+      row.append(sv,sh);d.append(b,row);$('exGrid').appendChild(d);});
     if(!$('exGrid').children.length)$('exGrid').innerHTML='<p class="note">Koi assistant nahi mila.</p>';
   };
   $('exSearch').oninput=render;$('exCat').onchange=render;$('exCreate').onclick=()=>openPage('customize');render();
@@ -736,34 +953,96 @@ function pageDocuments(){
 /* ---------- Settings ---------- */
 function pageSettings(){
   const st=store.get('muz_settings',{});
-  panel.innerHTML=head('⚙️ Settings','Profile, theme, zuban, instructions aur data.')+`
-  <div class="pgrid"><div class="pcard"><h3 class="ph3">General</h3>
-    <label>Profile Name</label><input id="stName" class="pinput" value="${esc(st.name||'')}" placeholder="Tumhara naam">
-    <label>Language</label><select id="stLang"><option>Auto</option><option>Urdu</option><option>Roman Urdu</option><option>English</option></select>
-    <label>Theme</label><div class="row"><button class="pbtn" id="stDark">🌙 Dark</button><button class="pbtn" id="stLight">☀️ Light</button></div>
-    <label>Accent Color</label><input type="color" id="stAccent" value="${esc(st.accent||'#7c3aed')}">
-    <label>Notifications</label><button class="pbtn" id="stNotif">🔔 Notification Ijazat Do</button>
-  </div><div class="pcard"><h3 class="ph3">Personalization</h3>
-    <label>Custom Instructions</label><textarea id="stIns" rows="3" placeholder="AI hamesha kya yaad rakhe">${esc(st.instructions||'')}</textarea>
-    <label>Personality</label><select id="stPers"><option>Dostana</option><option>Professional</option><option>Teacher jaisa</option><option>Short aur seedha</option></select>
-    <button class="pbtn primary" id="stSave">💾 Save Settings</button>
-    <h3 class="ph3">Data Controls</h3>
-    <div class="row wrap"><button class="pbtn" id="stExport">⬇ Saara Data Export</button>
-    <button class="pbtn" id="stDelChats">🗑 Saari Chats Delete</button>
-    <button class="pbtn" id="stDelAll">🗑 Saara Data Delete</button></div>
-    <p class="note">Account/password wala system abhi nahi hai — data isi browser mein rehta hai, kisi server par nahi jata (chat ke sawal AI service ko jate hain). Browser badlo ge to history wahan nahi milegi, is liye Export kar lena.</p>
-  </div></div>`;
-  $('stLang').value=st.language||'Auto';$('stPers').value=st.personality||'Dostana';
-  $('stDark').onclick=()=>{document.body.classList.remove('light');localStorage.setItem(THEME_KEY,'dark');};
-  $('stLight').onclick=()=>{document.body.classList.add('light');localStorage.setItem(THEME_KEY,'light');};
-  $('stAccent').oninput=e=>{document.documentElement.style.setProperty('--accent',e.target.value);};
-  $('stNotif').onclick=async()=>{if(!('Notification' in window)){alert('Is browser mein notifications nahi hain.');return;}
-    const p=await Notification.requestPermission();alert(p==='granted'?'Notifications ON ho gayi.':'Ijazat nahi mili: '+p);
-    if(p==='granted')new Notification('MUZAMMIL AI',{body:'Notifications chalu ho gayi hain.'});};
-  $('stSave').onclick=()=>{store.set('muz_settings',{name:$('stName').value,language:$('stLang').value,instructions:$('stIns').value,personality:$('stPers').value,accent:$('stAccent').value});alert('Settings save ho gayi.');};
-  $('stExport').onclick=()=>download('muzammil-ai-data.json',new Blob([JSON.stringify({chats,library:store.get('muz_library',[]),assistants:store.get('muz_assistants',[]),projects:store.get('muz_projects',[]),settings:store.get('muz_settings',{})},null,2)],{type:'application/json'}));
-  $('stDelChats').onclick=()=>{if(confirm('Saari chats delete kar dein?')){chats=[];activeId=null;saveChats();renderHistory();renderMessages();alert('Chats delete ho gayi.');}};
-  $('stDelAll').onclick=()=>{if(confirm('Saara data (chats, library, projects, settings) delete kar dein?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();alert('Saara data delete ho gaya.');}};
+  panel.innerHTML=head('⚙️ Settings','Profile, theme, zuban, instructions aur data — sab isi browser mein save.')+`
+  <div class="tabs" id="stTabs">
+    <button data-tab="profile" class="active">👤 Profile</button><button data-tab="personal">🎨 Personalization</button>
+    <button data-tab="appearance">🌙 Appearance</button><button data-tab="data">🗄️ Data</button>
+    <button data-tab="security">🔒 Security</button><button data-tab="notif">🔔 Notifications</button>
+  </div>
+  <div class="pcard" id="stBody"></div>`;
+  const body=$('stBody');
+  const save=(patch)=>{const cur=store.get('muz_settings',{});store.set('muz_settings',{...cur,...patch});};
+  const tabs={
+    profile(){
+      const s=store.get('muz_settings',{});
+      body.innerHTML=`<h3 class="ph3">Profile</h3>
+        ${s.pic?`<img class="thumb" style="width:84px;height:84px;border-radius:50%" src="${s.pic}">`:''}
+        <label>Profile Picture</label><input type="file" id="stPic" accept="image/*">
+        <label>Profile Name</label><input id="stName" class="pinput" value="${esc(s.name||'')}" placeholder="Tumhara naam">
+        <label>Email (sirf isi browser mein save, koi account nahi banta)</label><input id="stEmail" class="pinput" type="email" value="${esc(s.email||'')}" placeholder="name@example.com">
+        <button class="pbtn primary" id="stSaveProfile">💾 Save Profile</button>`;
+      $('stPic').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{save({pic:String(r.result)});tabs.profile();};r.readAsDataURL(f);};
+      $('stSaveProfile').onclick=()=>{save({name:$('stName').value,email:$('stEmail').value});alert('Profile save ho gaya.');};
+    },
+    personal(){
+      const s=store.get('muz_settings',{});
+      body.innerHTML=`<h3 class="ph3">Personalization</h3>
+        <label>Custom Instructions</label><textarea id="stIns" rows="3" placeholder="AI hamesha kya yaad rakhe">${esc(s.instructions||'')}</textarea>
+        <label>Personality</label><select id="stPers"><option>Dostana</option><option>Professional</option><option>Teacher jaisa</option><option>Short aur seedha</option></select>
+        <label>Preferred Language</label><select id="stLang"><option>Auto</option><option>Urdu</option><option>Roman Urdu</option><option>English</option></select>
+        <label>Memory</label><p class="note">Chat history isi browser mein yaad rehti hai (${chats.length} chats). Memory band karna ho to Temporary Chat istemal karo, ya Data tab se chats delete karo.</p>
+        <button class="pbtn primary" id="stSavePers">💾 Save</button>`;
+      $('stPers').value=s.personality||'Dostana';$('stLang').value=s.language||'Auto';
+      $('stSavePers').onclick=()=>{save({instructions:$('stIns').value,personality:$('stPers').value,language:$('stLang').value});alert('Save ho gaya.');};
+    },
+    appearance(){
+      const s=store.get('muz_settings',{});
+      body.innerHTML=`<h3 class="ph3">Appearance</h3>
+        <label>Theme</label><div class="row wrap">
+          <button class="pbtn" id="stDark">🌙 Dark</button><button class="pbtn" id="stLight">☀️ Light</button>
+          <button class="pbtn" id="stSystem">📱 System Theme</button></div>
+        <label>Accent Color</label><input type="color" id="stAccent" value="${esc(s.accent||'#7c3aed')}">
+        <button class="pbtn primary" id="stSaveApp">💾 Save Appearance</button>`;
+      const setTheme=(mode)=>{
+        const dark=mode==='dark'||(mode==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.body.classList.toggle('light',!dark);localStorage.setItem(THEME_KEY,mode);save({theme:mode});
+      };
+      $('stDark').onclick=()=>setTheme('dark');
+      $('stLight').onclick=()=>setTheme('light');
+      $('stSystem').onclick=()=>setTheme('system');
+      $('stAccent').oninput=e=>document.documentElement.style.setProperty('--accent',e.target.value);
+      $('stSaveApp').onclick=()=>{save({accent:$('stAccent').value});alert('Appearance save ho gayi.');};
+    },
+    data(){
+      body.innerHTML=`<h3 class="ph3">Data Controls</h3>
+        <p class="note">${chats.length} chats · ${store.get('muz_library',[]).length} library files · ${store.get('muz_projects',[]).length} projects — sab isi browser mein.</p>
+        <div class="row wrap"><button class="pbtn" id="stExport">⬇ Saara Data Export</button>
+        <button class="pbtn" id="stDelChats">🗑 Saari Chats Delete</button>
+        <button class="pbtn" id="stDelAll">🗑 Saara Data Delete</button></div>
+        <p class="note">Browser badlo ge to history wahan nahi milegi, is liye Export kar lena. Temporary Chat save nahi hoti.</p>`;
+      $('stExport').onclick=()=>download('muzammil-ai-data.json',new Blob([JSON.stringify({chats,library:store.get('muz_library',[]),assistants:store.get('muz_assistants',[]),projects:store.get('muz_projects',[]),settings:store.get('muz_settings',{})},null,2)],{type:'application/json'}));
+      $('stDelChats').onclick=()=>{if(confirm('Saari chats delete kar dein?')){chats=[];activeId=null;saveChats();renderHistory();renderMessages();alert('Chats delete ho gayi.');tabs.data();}};
+      $('stDelAll').onclick=()=>{if(confirm('Saara data (chats, library, projects, settings) delete kar dein?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();alert('Saara data delete ho gaya.');tabs.data();}};
+    },
+    security(){
+      body.innerHTML=`<h3 class="ph3">Security</h3>
+        <p class="note">Sach: abhi account/password wala system nahi hai, is liye password change ya login sessions server par nahi hain. Data sirf isi browser mein hai — phone kisi aur ko do to wo chats dekh sakta hai.</p>
+        <div class="plist"><div class="prow"><div class="grow"><strong>Is device ka session</strong>
+        <small>${esc(navigator.platform||'')} · ${esc(navigator.language)} · Online: ${navigator.onLine?'✅':'❌'}</small></div>
+        <button class="pbtn small" id="stLogout">Data Saaf Karo</button></div></div>
+        <p class="note">API key server par mehfooz hai, website ke code mein nazar nahi aati.</p>`;
+      $('stLogout').onclick=()=>{if(confirm('Is browser se saara MUZAMMIL AI data saaf kar dein?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();alert('Data saaf ho gaya.');}};
+    },
+    notif(){
+      const s=store.get('muz_settings',{});
+      body.innerHTML=`<h3 class="ph3">Notifications</h3>
+        <label class="check"><input type="checkbox" id="ntPush" ${s.notifPush?'checked':''}> Push notifications (is browser mein)</label>
+        <label class="check"><input type="checkbox" id="ntTask" ${s.notifTask?'checked':''}> Task notifications</label>
+        <label class="check"><input type="checkbox" id="ntEmail" ${s.notifEmail?'checked':''}> Email notifications (account banne par chalegi, abhi sirf setting save hoti hai)</label>
+        <div class="row wrap"><button class="pbtn" id="stNotif">🔔 Ijazat Do + Test</button>
+        <button class="pbtn primary" id="ntSave">💾 Save</button></div>
+        <p class="note">Ijazat ki haalat: ${'Notification' in window?Notification.permission:'is browser mein nahi hai'}</p>`;
+      $('stNotif').onclick=async()=>{if(!('Notification' in window)){alert('Is browser mein notifications nahi hain.');return;}
+        const p=await Notification.requestPermission();alert(p==='granted'?'Notifications ON ho gayi.':'Ijazat nahi mili: '+p);
+        if(p==='granted')new Notification('MUZAMMIL AI',{body:'Notifications chalu ho gayi hain.'});tabs.notif();};
+      $('ntSave').onclick=()=>{save({notifPush:$('ntPush').checked,notifTask:$('ntTask').checked,notifEmail:$('ntEmail').checked});alert('Notification settings save ho gayi.');};
+    },
+  };
+  $('stTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+    $('stTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
+    tabs[b.dataset.tab]();
+  });
+  tabs.profile();
 }
 /* accent restore */
 try{const st=store.get('muz_settings',{});if(st.accent)document.documentElement.style.setProperty('--accent',st.accent);}catch{}

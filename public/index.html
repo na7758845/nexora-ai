@@ -7,7 +7,7 @@
 <meta name="description" content="MUZAMMIL AI — a fast, professional AI chat website. Ask anything in Urdu, Roman Urdu or English.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
 <div class="app">
@@ -58,12 +58,17 @@
   <!-- Main -->
   <main class="main">
     <header class="topbar">
+      <button class="icon-btn collapse-btn" id="collapseBtn" type="button" aria-label="Sidebar chhota/bara karo" title="Sidebar chhota/bara karo">&#9776;</button>
       <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Menu">&#9776;</button>
       <div class="top-title">
         <strong>MUZAMMIL AI</strong>
         <small id="modeLabel">AI Assistant</small>
       </div>
-      <select id="modelSelect" class="top-select" title="Model / Mode"><option value="fast">Fast Mode</option><option value="advanced">Advanced Mode</option><option value="reasoning">Reasoning Mode</option></select>
+      <select id="modelSelect" class="top-select" title="Model / Mode">
+        <option value="fast">⚡ Fast Model</option><option value="advanced">🚀 Advanced Model</option><option value="reasoning">🧠 Reasoning Model</option>
+        <option value="image">🖼️ Image Model</option><option value="voice">🎙️ Voice Model</option><option value="research">🔎 Research Model</option>
+      </select>
+      <button class="icon-btn model-info-btn" id="modelInfoBtn" type="button" title="Models ki maloomat" aria-label="Models ki maloomat">?</button>
       <button class="top-new" id="topNewBtn" type="button">+ New</button>
     </header>
 
@@ -103,6 +108,9 @@
       <div class="composer">
         <button id="plusBtn" type="button" aria-label="Photo ya file bhejo" title="Photo bhejo">+</button>
         <input id="fileInput" type="file" accept="image/*,.pdf,.doc,.docx,.txt,.md,.csv,.xls,.xlsx,.ppt,.pptx" hidden>
+        <input id="photoInput" type="file" accept="image/*" hidden>
+        <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+        <input id="docInput" type="file" accept=".pdf,.doc,.docx,.txt,.md,.csv,.xls,.xlsx,.ppt,.pptx" hidden>
         <textarea id="input" rows="1" maxlength="8000"
           placeholder="Ask MUZAMMIL AI"></textarea>
         <button id="micBtn" type="button" aria-label="Voice se bolo" title="Voice se bolo">&#127908;</button>
@@ -111,6 +119,27 @@
         <button id="stopBtn" type="button" class="hidden" aria-label="Stop">&#9632;</button>
       </div>
       <div id="attachPreview" class="attach-preview hidden"></div>
+      <div id="plusMenu" class="plus-menu hidden" role="menu">
+        <button type="button" data-plus="photo">🖼️ Upload Photos</button>
+        <button type="button" data-plus="files">📎 Upload Files</button>
+        <button type="button" data-plus="camera">📷 Camera</button>
+        <button type="button" data-plus="create-image">✨ Create Image</button>
+        <button type="button" data-plus="library">📚 Add from Library</button>
+        <button type="button" data-plus="documents">📄 Attach Documents</button>
+      </div>
+      <div id="libraryPicker" class="modal hidden"><div class="modal-box">
+        <div class="row"><h3 class="grow">📚 Library se chuno</h3><button class="pbtn small" id="libPickerClose" type="button">✕</button></div>
+        <div id="libPickerList" class="plist"></div>
+      </div></div>
+      <div id="zoomModal" class="modal hidden"><div class="modal-box zoom-box">
+        <div class="row"><h3 class="grow">🔍 Tasveer</h3><button class="pbtn small" id="zoomClose" type="button">✕</button></div>
+        <img id="zoomImg" alt="Zoom preview">
+      </div></div>
+      <div id="modelModal" class="modal hidden"><div class="modal-box">
+        <div class="row"><h3 class="grow">🤖 Models</h3><button class="pbtn small" id="modelClose" type="button">✕</button></div>
+        <div class="plist" id="modelList"></div>
+        <p class="note">Sach: Fast / Advanced / Reasoning / Research ek hi asal Gemini model (gemini-3.5-flash-lite) ke alag modes hain — jawab ki tafseel aur soch ka andaz badalta hai, model nahi. Image Model Pollinations image service hai. Voice Model tumhare browser ki awaz (Chrome/Edge) hai. Koi jaali model naam nahi.</p>
+      </div></div>
       <div class="hint">MUZAMMIL AI ghalti kar sakta hai. Zaroori maloomat khud bhi check kar lein.</div>
     </footer>
   <section id="pagePanel" class="page-panel hidden"></section>
@@ -126,6 +155,6 @@
       <button id="callClose" type="button" aria-label="Call band karo">&#10005;</button>
     </div>
   </div>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
