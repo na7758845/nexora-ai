@@ -198,6 +198,7 @@ els.send.addEventListener('click', sendMessage);
 els.stop.addEventListener('click', () => { if (aborter) aborter.abort(); });
 
 function setBusy(busy) {
+  document.body.classList.toggle('thinking', busy);
   els.send.classList.toggle('hidden', busy);
   els.stop.classList.toggle('hidden', !busy);
   els.input.disabled = busy;

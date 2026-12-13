@@ -181,3 +181,10 @@ body,.main,.topbar{background:#000}
 .attach-preview img{max-height:110px;border-radius:14px}
 .top-new{background:#2f2f2f;color:#ececec;border:0;border-radius:999px;padding:9px 16px}
 .icon-btn{background:#2f2f2f;color:#ececec;border:0;border-radius:50%;width:44px;height:44px}
+
+/* Animated avatar: jawab dete waqt kaam karta hua */
+.avatar-anim{animation:avatarIdle 3s ease-in-out infinite}
+@keyframes avatarIdle{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-6px) scale(1.03)}}
+body.thinking .avatar-anim,body.thinking .logo{animation:avatarWork .7s ease-in-out infinite}
+@keyframes avatarWork{0%,100%{transform:rotate(-8deg) scale(1)}50%{transform:rotate(8deg) scale(1.12)}}
+body.thinking .top-title small::after{content:" — soch raha hai...";color:#b4b4b4}
