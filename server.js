@@ -7,6 +7,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const adminHandler = require('./api/admin');
 
 // ---------- .env loader (koi package nahi chahiye) ----------
 (function loadEnv() {
@@ -244,6 +245,10 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/health') {
     return sendJson(res, 200, { ok: true, name: 'MUZAMMIL AI', mode: API_KEY ? 'live' : 'demo', model: MODEL });
+  }
+  if (url.pathname === '/api/admin') {
+    securityHeaders(res);
+    return adminHandler(req, res);
   }
   if (url.pathname === '/api/chat') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });

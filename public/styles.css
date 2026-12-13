@@ -349,3 +349,19 @@ body.light .logo,body.light .hero-logo{background:#111!important;color:#fff!impo
 body.light .grad{-webkit-text-fill-color:#111!important}
 body.light input,body.light select,body.light textarea{background:#fff!important;color:#111!important}
 body.light .note,body.light small{color:#555!important}
+
+/* Admin Dashboard */
+.admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.admin-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:3px}
+.admin-card-icon{font-size:22px}
+.admin-card strong{font-size:20px}
+.admin-card span{font-size:13px;font-weight:700;color:var(--muted)}
+.admin-card small{font-size:12px;color:var(--muted)}
+.admin-chart{display:flex;gap:8px;align-items:flex-end;height:150px;padding:10px 4px 0}
+.admin-bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.admin-bars{display:flex;gap:3px;align-items:flex-end;height:105px;width:100%;justify-content:center}
+.admin-bar{width:14px;border-radius:5px 5px 0 0;min-height:3px}
+.admin-bar.msg{background:#3b82f6}
+.admin-bar.img{background:#22c55e}
+.admin-bar-col small{text-align:center;color:var(--muted);font-size:11px;line-height:1.35}
+@media(max-width:640px){.admin-grid{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}.admin-bar{width:10px}}

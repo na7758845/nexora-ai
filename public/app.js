@@ -30,6 +30,33 @@ function saveChats() {
 }
 function activeChat() { return chats.find((c) => c.id === activeId) || null; }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+/* Usage counters (sirf is browser mein, chat ka text kabhi save nahi hota).
+   Privacy consent band ho to kuch count nahi hota. */
+window.__muzTrack=function(type,chars){
+  try{
+    if(localStorage.getItem('muz_privacy_consent')==='0')return;
+    const u=JSON.parse(localStorage.getItem('muz_usage')||'{}');
+    u.total=u.total||{apiCalls:0,messages:0,tokens:0,images:0,voice:0};
+    u.days=u.days||{};
+    const day=new Date().toISOString().slice(0,10);
+    const d=u.days[day]=u.days[day]||{apiCalls:0,messages:0,tokens:0,images:0,voice:0};
+    const tok=Math.max(1,Math.round((chars||0)/4));
+    if(type==='chat'){u.total.apiCalls++;u.total.messages++;u.total.tokens+=tok;d.apiCalls++;d.messages++;d.tokens+=tok;}
+    else if(type==='image'){u.total.images++;d.images++;}
+    else if(type==='voice'){u.total.voice++;d.voice++;}
+    const keys=Object.keys(u.days).sort();
+    while(keys.length>62)delete u.days[keys.shift()];
+    localStorage.setItem('muz_usage',JSON.stringify(u));
+  }catch{}
+};
+/* Error reports: sirf error ki line, chat ka content kabhi nahi. */
+window.addEventListener('error',function(e){
+  try{
+    const list=JSON.parse(localStorage.getItem('muz_feedback')||'[]');
+    list.unshift({id:uid(),type:'error',text:String(e.message||'Unknown error').slice(0,300),date:Date.now(),auto:true});
+    localStorage.setItem('muz_feedback',JSON.stringify(list.slice(0,100)));
+  }catch{}
+});
 
 // ---------- theme ----------
 if (localStorage.getItem(THEME_KEY) === 'light') document.body.classList.add('light');
@@ -296,6 +323,8 @@ function buildPayload(chat){
 async function sendMessage() {
   const text = els.input.value.trim() || (attachedImage ? 'Is tasveer ko dekho aur batao is mein kya hai.' : '');
   if (!text || aborter) return;
+  if (localStorage.getItem('muz_suspended')==='1') { alert('Ye account is browser mein owner ne suspend kiya hai. Chat band hai.'); return; }
+  if (window.__muzTrack) window.__muzTrack('chat', text.length);
   const img = attachedImage; attachedImage = ''; if (els.preview) { els.preview.innerHTML=''; els.preview.classList.add('hidden'); }
   els.input.value = '';
   autoGrow();
@@ -425,7 +454,7 @@ els.input.focus();
     if(listening){rec.stop();return;}
     try{ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());} }catch{setStatus('Mic ki ijazat nahi mili. Allow dabao.');alert('Mic ki ijazat nahi mili. Browser mein Allow dabao.');return;}
     rec.lang=localStorage.getItem('voice_lang')||'ur-PK';
-    try{rec.start();listening=true;els.mic.classList.add('listening');setStatus('Sun raha hoon, bolo...');}catch{}
+    try{rec.start();listening=true;els.mic.classList.add('listening');setStatus('Sun raha hoon, bolo...');if(window.__muzTrack)window.__muzTrack('voice',0);}catch{}
   });
 })();
 
@@ -565,7 +594,7 @@ const esc=escapeHtml;
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
 function openPage(name){ if(name==='home'){panel.classList.add('hidden');document.querySelector('.chat-wrap').classList.remove('hidden');document.querySelector('.composer-area').classList.remove('hidden');$('chatToolbar').classList.remove('hidden');closeSidebar();return;}
   panel.classList.remove('hidden');document.querySelector('.chat-wrap').classList.add('hidden');document.querySelector('.composer-area').classList.add('hidden');$('chatToolbar').classList.add('hidden');closeSidebar();
-  ({images:pageImages,library:pageLibrary,customize:pageCustomize,projects:pageProjects,remote:pageRemote,explore:pageExplore,voice:pageVoice,documents:pageDocuments,settings:pageSettings}[name]||pageExplore)();
+  ({images:pageImages,library:pageLibrary,customize:pageCustomize,projects:pageProjects,remote:pageRemote,explore:pageExplore,voice:pageVoice,documents:pageDocuments,settings:pageSettings,admin:pageAdmin}[name]||pageExplore)();
   panel.scrollTop=0;
 }
 document.querySelectorAll('.side-menu [data-page]').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.page)));
@@ -1586,7 +1615,7 @@ pageImages=function(){
           kind:mode==='variations'?'variation':'generated',
           settings:{style:$i('imStyle').value,ratio:$i('imRatio').value,quality:$i('imQuality').value,seed,negative:$i('imNeg').value,refStrength:$i('imRefStr').value,styleStrength:$i('imStyleStr').value},
           reference:refs.map(r=>r.name+' ('+r.type+')').join(', ')};
-        recordImage(item);done++;
+        recordImage(item);done++;if(window.__muzTrack)window.__muzTrack('image',p.length);
         const objUrl=URL.createObjectURL(blob);
         if(count===1)showResult(item,objUrl);
         else{
@@ -1717,6 +1746,189 @@ pageImages=function(){
   ['imHistSearch','imMineSearch'].forEach(id=>$i(id).oninput=renderList);
   ['imHistDate','imHistModel','imMineFilter','imMineSort'].forEach(id=>$i(id).onchange=renderList);
   showTab('create');
+};
+
+
+/* ---------- Admin Dashboard (sirf owner) ---------- */
+function adminStats(){
+  const usage=store.get('muz_usage',{total:{apiCalls:0,messages:0,tokens:0,images:0,voice:0},days:{}});
+  const total=usage.total||{}; const days=usage.days||{};
+  const settings=store.get('muz_settings',{});
+  const images=store.get('muz_images',[]);
+  const allMsgs=chats.reduce((n,c)=>n+c.messages.length,0);
+  const today=new Date().toISOString().slice(0,10);
+  const month=today.slice(0,7);
+  const sumDays=(pred)=>Object.keys(days).filter(pred).reduce((a,k)=>{
+    const d=days[k]||{};a.messages+=d.messages||0;a.images+=d.images||0;a.voice+=d.voice||0;a.tokens+=d.tokens||0;a.apiCalls+=d.apiCalls||0;return a;
+  },{messages:0,images:0,voice:0,tokens:0,apiCalls:0});
+  const daily=sumDays(k=>k===today);
+  const monthly=sumDays(k=>k.startsWith(month));
+  const last7=[];
+  for(let i=6;i>=0;i--){
+    const dt=new Date(Date.now()-i*86400000);
+    const key=dt.toISOString().slice(0,10);
+    const d=days[key]||{};
+    last7.push({key,label:dt.toLocaleDateString(undefined,{weekday:'short'}),messages:d.messages||0,images:d.images||0});
+  }
+  const weekAgo=Date.now()-7*86400000;
+  const activeLocal=(daily.messages||daily.images||daily.voice)?1:(chats.some(c=>(c.createdAt||0)>weekAgo)?1:0);
+  return {usage,total,days,settings,images,allMsgs,daily,monthly,last7,
+    registered:(settings.name||settings.email)?1:0,active:activeLocal,
+    feedback:store.get('muz_feedback',[]),
+    library:store.get('muz_library',[]),projects:store.get('muz_projects',[]),
+    assistants:store.get('muz_assistants',[]),
+    suspended:localStorage.getItem('muz_suspended')==='1'};
+}
+function adminBars(last7){
+  const max=Math.max(1,...last7.map(d=>Math.max(d.messages,d.images)));
+  return `<div class="admin-chart">${last7.map(d=>`
+    <div class="admin-bar-col">
+      <div class="admin-bars">
+        <div class="admin-bar msg" style="height:${Math.max(3,Math.round(d.messages/max*100))}%" title="Messages: ${d.messages}"></div>
+        <div class="admin-bar img" style="height:${Math.max(3,Math.round(d.images/max*100))}%" title="Images: ${d.images}"></div>
+      </div>
+      <small>${esc(d.label)}<br>${d.messages}💬 ${d.images}🖼️</small>
+    </div>`).join('')}</div>
+  <p class="note">Neeli salai = messages · Hari salai = tasveerein (pichhle 7 din, is browser ka data)</p>`;
+}
+async function pageAdmin(){
+  const token=sessionStorage.getItem('muz_admin_token')||'';
+  panel.innerHTML=head('🔐 Admin Dashboard','Sirf website owner ke liye. Aam user yahan nahi aa sakta.')+
+    `<div class="pcard" id="adminBody"><p class="note">Check ho raha hai...</p></div>`;
+  const body=$('adminBody');
+  const showLogin=(msg)=>{
+    body.innerHTML=`<h3 class="ph3">Owner Login</h3>
+      <p class="note">Admin password likho. Password server par check hota hai, is browser mein save nahi hota. Login sirf is tab/session ke liye hai (1 ghanta).</p>
+      ${msg?`<p class="note" style="color:#e11d48;font-weight:700">${esc(msg)}</p>`:''}
+      <label>Admin Password</label>
+      <input type="password" id="adminPass" class="pinput" autocomplete="current-password" placeholder="Owner password">
+      <button class="pbtn primary big" id="adminLogin">🔐 Login Karo</button>
+      <p class="note">Role-Based Access: sirf <strong>owner</strong> role ko dashboard milta hai. Regular users ke paas admin functions ka koi rasta nahi hai.</p>`;
+    const go=async()=>{
+      const pw=$('adminPass').value;
+      if(!pw){alert('Password likho.');return;}
+      $('adminLogin').textContent='⏳ Check ho raha hai...';
+      try{
+        const res=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
+        const data=await res.json().catch(()=>({}));
+        if(!res.ok||!data.token){showLogin(data.error||'Login nahi hua.');return;}
+        sessionStorage.setItem('muz_admin_token',data.token);
+        showDashboard(data);
+      }catch(e){showLogin('Server se rabta nahi hua: '+e.message);}
+    };
+    $('adminLogin').onclick=go;
+    $('adminPass').addEventListener('keydown',e=>{if(e.key==='Enter')go();});
+    $('adminPass').focus();
+  };
+  const showDashboard=(server)=>{
+    const s=adminStats();
+    const card=(icon,label,value,sub)=>`<div class="admin-card"><div class="admin-card-icon">${icon}</div><strong>${value}</strong><span>${label}</span>${sub?`<small>${sub}</small>`:''}</div>`;
+    body.innerHTML=`
+      <div class="row wrap"><span class="note">✅ Owner login hai · Model: <strong>${esc(server.model||'')}</strong> · Mode: <strong>${esc(server.mode||'')}</strong> · Server time: ${esc(server.serverTime||'')}</span>
+      <button class="pbtn small" id="adminLogout">Logout</button>
+      <button class="pbtn small" id="adminRefresh">↻ Refresh</button></div>
+      <p class="note" style="font-weight:700">⚠️ Sach: ye <u>is browser ka data</u> hai. Sab users ka asal data accounts/database lagne par aayega — abhi har user ka data usi ke browser mein rehta hai, server par nahi.</p>
+      <h3 class="ph3">📊 Overview / Analytics</h3>
+      <div class="admin-grid">
+        ${card('👥','Registered Users (is browser)',s.registered,s.registered?'Local profile bana hai':'Local profile nahi bana')}
+        ${card('🟢','Active Users (is browser)',s.active,'Aaj / is haftay istemal')}
+        ${card('💬','Total Conversations',chats.length,s.allMsgs+' messages kul')}
+        ${card('📅','Aaj ka Usage',s.daily.messages+' messages',s.daily.images+' tasveerein · '+s.daily.voice+' voice')}
+        ${card('🗓️','Is Mahine ka Usage',s.monthly.messages+' messages',s.monthly.images+' tasveerein · '+s.monthly.voice+' voice')}
+        ${card('🤖','AI API Usage',(s.total.apiCalls||0)+' calls','Chat requests (is browser se)')}
+        ${card('🪙','Token Consumption (andaza)',(s.total.tokens||0).toLocaleString(),'Harfoon ÷ 4 ka andaza, asal billing nahi')}
+        ${card('🖼️','Image Generation',(s.total.images||0)+' banayi',s.images.length+' history mein mehfooz')}
+        ${card('🎙️','Voice Usage',(s.total.voice||0)+' dafa','Mic / voice call shuru')}
+        ${card('📚','Library Files',s.library.length,s.projects.length+' projects · '+s.assistants.length+' assistants')}
+      </div>
+      <h3 class="ph3">📈 Pichhle 7 Din</h3>
+      ${adminBars(s.last7)}
+      <h3 class="ph3">👤 User Management (local profile)</h3>
+      <div class="plist"><div class="prow"><div class="grow">
+        <strong>${esc(s.settings.name||'Naam nahi diya')} ${s.suspended?'⛔ Suspended':'✅ Active'}</strong>
+        <small>${esc(s.settings.email||'Email nahi di')} · Role: user (local) · ${chats.length} chats — chat ka content admin ko NAHI dikhta</small></div>
+        <button class="pbtn small" id="adminSuspend">${s.suspended?'▶️ Unsuspend':'⛔ Suspend'}</button>
+        <button class="pbtn small" id="adminDeleteUser">🗑 Account/Data Delete</button>
+      </div></div>
+      <p class="note">Accounts/database lagne par yahan saare registered users aayenge aur suspend/delete server se hoga. Abhi ye sirf is browser ke local profile par asar karta hai.</p>
+      <h3 class="ph3">💳 Subscription Management</h3>
+      <p class="note">Abhi MUZAMMIL AI <strong>bilkul free</strong> hai — payment/subscription system nahi laga, is liye koi plan, qeemat ya billing yahan nahi dikhayi ja rahi (jaali nahi). Payment gateway lagne par plans yahan manage honge.</p>
+      <h3 class="ph3">📝 Feedback aur Error Reports (${s.feedback.length})</h3>
+      <div class="plist" id="adminFeedback">${s.feedback.length?s.feedback.map(f=>`
+        <div class="prow"><div class="grow"><strong>${f.type==='error'?'🐞 Error':'💬 Feedback'}${f.auto?' (auto)':''}</strong>
+        <small>${esc(f.text||'')} · ${new Date(f.date).toLocaleString()}</small></div>
+        <button class="pbtn small" data-fbdel="${esc(f.id)}">🗑</button></div>`).join(''):
+        '<p class="note">Abhi koi feedback ya error report nahi. Users Settings se feedback bhej sakte hain (is browser mein save hota hai).</p>'}</div>
+      ${s.feedback.length?'<button class="pbtn small" id="adminFbClear">Saari Reports Saaf Karo</button>':''}
+      <h3 class="ph3">🔒 Privacy (wazeh aur saaf)</h3>
+      <p class="note">• Users ki chats <strong>private hain</strong> — admin dashboard mein chat ka content kahin nahi dikhta, aur owner use nahi parh sakta.<br>
+      • Sirf ginti (counts) dikhti hai: kitni chats, kitne messages, kitni tasveerein — alfaaz nahi.<br>
+      • Chat content dekhne ka koi hidden rasta nahi hai. Aisa kabhi ho to pehle user ko wazeh batana, uski ijazat aur qanooni wajah zaroori hogi.<br>
+      • Anonymous usage stats ki ijazat user Settings mein khud band kar sakta hai (consent toggle). Band ho to counters bhi band.<br>
+      • Admin password server env mein hai, code ya browser mein nahi. Token 1 ghante mein khatam ho jata hai.</p>
+      <h3 class="ph3">🛡️ Role-Based Access Control</h3>
+      <p class="note">Roles: <strong>owner</strong> (ye dashboard, server password se) aur <strong>user</strong> (sirf chat/tools). User role ko admin API jawab nahi deti — bina sahi password/token ke server 401 deta hai.</p>`;
+    $('adminLogout').onclick=()=>{sessionStorage.removeItem('muz_admin_token');showLogin('Logout ho gaya.');};
+    $('adminRefresh').onclick=()=>pageAdmin();
+    $('adminSuspend').onclick=()=>{
+      if(s.suspended){localStorage.removeItem('muz_suspended');alert('Account unsuspend ho gaya, chat dobara chalegi.');}
+      else if(confirm('Is browser ka local account suspend kar dein? Chat band ho jayegi.')){localStorage.setItem('muz_suspended','1');alert('Suspend ho gaya.');}
+      pageAdmin();
+    };
+    $('adminDeleteUser').onclick=()=>{
+      if(!confirm('Is browser ka saara MUZAMMIL AI data (chats, library, settings, usage) hamesha ke liye delete kar dein?'))return;
+      Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));
+      sessionStorage.removeItem('muz_admin_token');
+      chats=[];activeId=null;renderHistory();renderMessages();
+      alert('Local account/data delete ho gaya.');
+      openPage('home');
+    };
+    body.querySelectorAll('[data-fbdel]').forEach(b=>b.onclick=()=>{
+      store.set('muz_feedback',store.get('muz_feedback',[]).filter(f=>f.id!==b.dataset.fbdel));pageAdmin();
+    });
+    const clr=$('adminFbClear');
+    if(clr)clr.onclick=()=>{if(confirm('Saari feedback/error reports saaf kar dein?')){store.set('muz_feedback',[]);pageAdmin();}};
+  };
+  if(!token){showLogin('');return;}
+  try{
+    const res=await fetch('/api/admin',{headers:{Authorization:'Bearer '+token}});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok){sessionStorage.removeItem('muz_admin_token');showLogin(data.error||'Token khatam ho gaya, dobara login karo.');return;}
+    showDashboard(data);
+  }catch(e){showLogin('Server se rabta nahi hua: '+e.message);}
+}
+/* #admin hash se seedha admin page */
+function checkAdminHash(){if(location.hash==='#admin')openPage('admin');}
+window.addEventListener('hashchange',checkAdminHash);
+setTimeout(checkAdminHash,50);
+
+/* Settings mein: Admin button + Feedback form + Privacy consent */
+const _pageSettingsAdmin=pageSettings;
+pageSettings=function(){_pageSettingsAdmin();
+  const consent=localStorage.getItem('muz_privacy_consent')!=='0';
+  const bar=p3card(`<h3 class="ph3">🔐 Owner / Feedback / Privacy</h3>
+    <div class="row wrap"><button class="pbtn primary" id="stAdminBtn">🔐 Admin Dashboard (Owner)</button></div>
+    <label>Feedback ya Error Report bhejo</label>
+    <select id="fbType" class="pinput"><option value="feedback">💬 Feedback</option><option value="error">🐞 Error / Masla</option></select>
+    <textarea id="fbText" rows="2" placeholder="Apni baat likho... (chat ka content khud-ba-khud nahi jata)"></textarea>
+    <button class="pbtn" id="fbSend">📩 Feedback Save Karo</button>
+    <p class="note">Sach: abhi server/database nahi hai, is liye feedback isi browser mein save hota hai aur owner ko isi browser ke Admin Dashboard mein dikhta hai.</p>
+    <label class="check"><input type="checkbox" id="privacyConsent" ${consent?'checked':''}> Anonymous usage stats ki ijazat (sirf ginti — chats/messages/tasveeron ki tadaad, alfaaz kabhi nahi)</label>
+    <p class="note">Tumhari chats private hain. Owner/admin tumhari chat ka content nahi dekh sakta. Ye toggle band karne se ginti bhi band ho jayegi.</p>`);
+  panel.appendChild(bar);
+  $('stAdminBtn').onclick=()=>{location.hash='admin';openPage('admin');};
+  $('fbSend').onclick=()=>{
+    const text=$('fbText').value.trim();
+    if(!text){alert('Pehle feedback likho.');return;}
+    const list=store.get('muz_feedback',[]);
+    list.unshift({id:uid(),type:$('fbType').value,text:text.slice(0,1000),date:Date.now()});
+    store.set('muz_feedback',list.slice(0,100));
+    $('fbText').value='';alert('Shukriya! Feedback save ho gaya.');
+  };
+  $('privacyConsent').onchange=e=>{
+    localStorage.setItem('muz_privacy_consent',e.target.checked?'1':'0');
+    alert(e.target.checked?'Usage stats ki ijazat ON hai (sirf ginti).':'Usage stats band kar diye. Ab koi ginti save nahi hogi.');
+  };
 };
 
 /* accent restore */
