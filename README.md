@@ -1,4 +1,4 @@
-# NEXORA AI — Professional AI Chat Website
+# MUZAMMIL AHMED AI — Professional AI Chat Website
 
 یہ ایک responsive full-stack AI chat website ہے — خوبصورت dark/light design، chat history،
 streaming جواب (جواب لفظ بہ لفظ آتا ہے)، موبائل پر بھی مکمل چلتی ہے۔

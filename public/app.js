@@ -1,11 +1,11 @@
 'use strict';
-/* NEXORA AI — frontend. Chat history isi browser ke localStorage mein rehti hai. */
+/* MUZAMMIL AHMED AI — frontend. Chat history isi browser ke localStorage mein rehti hai. */
 
 const $ = (id) => document.getElementById(id);
 const els = {
   sidebar: $('sidebar'), overlay: $('overlay'), history: $('history'),
   welcome: $('welcome'), messages: $('messages'), chatWrap: $('chatWrap'),
-  input: $('input'), send: $('sendBtn'), stop: $('stopBtn'), mic: $('micBtn'),
+  input: $('input'), send: $('sendBtn'), stop: $('stopBtn'), mic: $('micBtn'), lang: $('langBtn'),
   search: $('searchInput'), statusDot: $('statusDot'), statusText: $('statusText'),
   modeLabel: $('modeLabel'),
 };
@@ -166,8 +166,8 @@ $('clearBtn').addEventListener('click', () => {
 $('exportBtn').addEventListener('click', () => {
   const chat = activeChat();
   if (!chat || !chat.messages.length) { alert('Pehle koi chat kholein, phir Export karein.'); return; }
-  const text = 'NEXORA AI Chat\n==============\n\n' +
-    chat.messages.map((m) => (m.role === 'user' ? 'You: ' : 'NEXORA AI: ') + m.content).join('\n\n');
+  const text = 'MUZAMMIL AHMED AI Chat\n==============\n\n' +
+    chat.messages.map((m) => (m.role === 'user' ? 'You: ' : 'MUZAMMIL AHMED AI: ') + m.content).join('\n\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
   a.download = 'nexora-ai-chat.txt';
@@ -302,7 +302,10 @@ els.input.focus();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR || !els.mic) { if (els.mic) els.mic.style.display = 'none'; return; }
   const rec = new SR();
-  rec.lang = 'ur-PK';
+  rec.lang = localStorage.getItem('voice_lang') || 'ur-PK';
+  const showLang = () => { if (els.lang) els.lang.textContent = rec.lang === 'ur-PK' ? 'UR' : 'EN'; };
+  showLang();
+  if (els.lang) els.lang.addEventListener('click', () => { rec.lang = rec.lang === 'ur-PK' ? 'en-US' : 'ur-PK'; localStorage.setItem('voice_lang', rec.lang); showLang(); });
   rec.interimResults = true;
   let listening = false;
   rec.onresult = (e) => {
