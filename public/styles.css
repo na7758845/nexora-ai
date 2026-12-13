@@ -316,3 +316,7 @@ input[type=range]{width:100%}
   .big-result{min-height:220px}
   .page-panel{overflow-x:hidden}
 }
+
+#plusBtn{font-size:17px!important;min-width:58px;height:44px;border-radius:22px;background:#424242;color:#fff;border:0;cursor:pointer;flex:none}
+.composer-area{position:relative;z-index:30}
+.plus-menu{position:relative;z-index:31}
