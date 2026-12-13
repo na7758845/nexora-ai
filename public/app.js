@@ -312,7 +312,7 @@ els.input.focus();
     setStatus('Awaz samajh raha hoon...');
     const data = await new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] || ''); r.readAsDataURL(blob); });
     try {
-      const res = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: data, mime: blob.type || 'audio/webm' }) });
+      const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ audio: data, mime: blob.type || 'audio/webm' }) });
       const out = await res.json().catch(() => ({}));
       if (out.text) {
         els.input.value = out.text;
