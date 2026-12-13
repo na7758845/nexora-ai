@@ -1899,7 +1899,7 @@ async function pageAdmin(){
   }catch(e){showLogin('Server se rabta nahi hua: '+e.message);}
 }
 /* #admin hash se seedha admin page */
-function checkAdminHash(){if(location.hash==='#admin')openPage('admin');}
+function checkAdminHash(){if(location.hash==='#admin'){localStorage.setItem('muz_owner','1');const b=document.getElementById('adminSideBtn');if(b)b.style.display='';openPage('admin');}}
 window.addEventListener('hashchange',checkAdminHash);
 setTimeout(checkAdminHash,50);
 
@@ -1936,4 +1936,4 @@ pageSettings=function(){_pageSettingsAdmin();
 try{const st=store.get('muz_settings',{});if(st.accent)document.documentElement.style.setProperty('--accent',st.accent);}catch{}
 })();
 
-const _asb=document.getElementById('adminSideBtn'); if(_asb)_asb.onclick=()=>{if(typeof pageAdmin==='function')pageAdmin();};
+const _asb=document.getElementById('adminSideBtn'); if(_asb){_asb.style.display=localStorage.getItem('muz_owner')==='1'?'':'none';_asb.onclick=()=>{location.hash='admin';window.dispatchEvent(new HashChangeEvent('hashchange'));};}
