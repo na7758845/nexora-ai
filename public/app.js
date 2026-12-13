@@ -233,7 +233,7 @@ async function sendMessage() {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: chat.messages.slice(-20) }),
+      body: JSON.stringify({ messages: chat.messages.slice(-20), voice: voiceMode }),
       signal: aborter.signal,
     });
     if (!res.ok) {
@@ -278,7 +278,7 @@ async function sendMessage() {
     aborter = null;
     setBusy(false);
     chat.messages.push({ role: 'assistant', content: reply });
-    if (voiceMode && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(reply.replace(/[*#`]/g,'')); u.lang = /[\u0600-\u06FF]/.test(reply) ? 'ur-PK' : 'en-US'; u.onend = () => { if (voiceMode && !callMuted && els.mic) setTimeout(() => els.mic.click(), 400); }; speechSynthesis.speak(u); }
+    if (voiceMode && window.speechSynthesis) { const u = new SpeechSynthesisUtterance(reply.replace(/[*#`]/g,'')); u.lang = /[\u0600-\u06FF]/.test(reply) ? 'ur-PK' : 'en-US'; localStorage.setItem('voice_lang', u.lang); u.onend = () => { if (voiceMode && !callMuted && els.mic) setTimeout(() => els.mic.click(), 400); }; speechSynthesis.speak(u); }
     saveChats(); renderMessages();
     els.input.focus();
   }
@@ -308,7 +308,7 @@ els.input.focus();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR || !els.mic) { if (els.mic) els.mic.addEventListener('click', () => alert('Voice sirf Chrome browser mein chalti hai. Link Chrome mein kholo.')); return; }
   const rec = new SR();
-  rec.lang = 'ur-PK';
+  rec.lang = localStorage.getItem('voice_lang') || 'ur-PK';
   rec.interimResults = true;
   let listening = false;
   rec.onresult = (e) => {
@@ -369,6 +369,6 @@ const libBtn = $('libraryBtn'); if (libBtn) libBtn.addEventListener('click', () 
 const cusBtn = $('customizeBtn'); if (cusBtn) cusBtn.addEventListener('click', () => { const t = $('themeBtn'); if (t) t.click(); });
 /* ChatGPT jaisa: khaali dabbe par voice button, likhne par bhejne wala teer */
 (function sendVoiceToggle(){
-  const upd=()=>{ const has=els.input.value.trim().length>0; els.send.classList.toggle('hidden',!has); if(els.voice) els.voice.classList.toggle('hidden',has); };
+  const upd=()=>{ const has=els.input.value.trim().length>0; els.send.classList.toggle('hidden',!has); };
   els.input.addEventListener('input',upd); upd();
 })();

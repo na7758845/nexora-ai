@@ -66,7 +66,7 @@ module.exports = async (req, res) => {
           stream: true,
           temperature: 0.7,
           reasoning_effort: 'low',
-          messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages],
+          messages: [{ role: 'system', content: SYSTEM_PROMPT + (body && body.voice ? ' Voice call hai: jawab bohat mukhtasar, sirf 1-2 jumlay, fatafat.' : '') }, ...messages],
         }),
       });
       if (!upstream.ok || !upstream.body) {
