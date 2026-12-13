@@ -33,9 +33,12 @@ function uid() { return Date.now().toString(36) + Math.random().toString(36).sli
 
 // ---------- theme ----------
 if (localStorage.getItem(THEME_KEY) === 'light') document.body.classList.add('light');
+function syncThemeBtn(){const b=$('themeTopBtn');if(b)b.textContent=document.body.classList.contains('light')?'☀️ Light':'🌙 Dark';}
+syncThemeBtn();
+const _tt=$('themeTopBtn'); if(_tt)_tt.addEventListener('click',()=>{document.body.classList.toggle('light');localStorage.setItem(THEME_KEY,document.body.classList.contains('light')?'light':'dark');syncThemeBtn();});
 $('themeBtn').addEventListener('click', () => {
   document.body.classList.toggle('light');
-  localStorage.setItem(THEME_KEY, document.body.classList.contains('light') ? 'light' : 'dark');
+  localStorage.setItem(THEME_KEY, document.body.classList.contains('light') ? 'light' : 'dark'); syncThemeBtn();
 });
 
 // ---------- sidebar (mobile) ----------
