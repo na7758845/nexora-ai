@@ -24,9 +24,9 @@ const path = require('path');
 })();
 
 const PORT = Number(process.env.PORT || 3000);
-const API_KEY = (process.env.OPENAI_API_KEY || '').trim();
-const MODEL = (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim();
-const BASE_URL = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
+const API_KEY = (process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+const MODEL = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.8-flash').trim();
+const BASE_URL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_BODY = 128 * 1024; // 128 KB
 const SYSTEM_PROMPT =
@@ -133,7 +133,7 @@ function cleanMessages(input) {
 function demoReply(messages) {
   const last = messages[messages.length - 1].content.toLowerCase();
   if (/(salam|assalam|hello|hi\b|hey)/.test(last)) {
-    return 'Wa alaikum assalam! Main **NEXORA AI** hoon. Abhi website **Demo Mode** mein chal rahi hai, kyunke `.env` file mein API key nahi di gayi.\n\nAsli AI jawab ke liye:\n1. `.env.example` ki copy bana kar naam `.env` rakhein\n2. Us mein `OPENAI_API_KEY=` ke aage apni API key likhein\n3. Server band karke dobara `npm start` chalayein\n\nPhir main har sawal ka asli jawab dunga, InshaAllah.';
+    return 'Wa alaikum assalam! Main **NEXORA AI** hoon. Abhi website **Demo Mode** mein chal rahi hai, kyunke `.env` file mein API key nahi di gayi.\n\nAsli AI jawab ke liye:\n1. `.env.example` ki copy bana kar naam `.env` rakhein\n2. Us mein `GEMINI_API_KEY=` ke aage apni free Gemini API key likhein (aistudio.google.com/apikey se milegi)\n3. Server band karke dobara `npm start` chalayein\n\nPhir main har sawal ka asli jawab dunga, InshaAllah.';
   }
   if (/(price|qeemat|kitne|package|plan)/.test(last)) {
     return 'Demo Mode mein main sirf website ka design aur chat system dikha sakta hoon. `.env` mein API key lagate hi main asli AI se jawab dena shuru kar dunga.';

@@ -18,24 +18,24 @@ streaming جواب (جواب لفظ بہ لفظ آتا ہے)، موبائل پر
 
 ## ضروری چیزیں
 - Node.js (18 یا اس سے نیا) — https://nodejs.org
-- AI provider کی API key (Demo Mode کے لیے ضروری نہیں)
+- Google Gemini کی **مفت** API key (Demo Mode کے لیے ضروری نہیں) — https://aistudio.google.com/apikey سے ملے گی
 - انٹرنیٹ کنکشن
 
 ## کمپیوٹر پر چلانے کا طریقہ
 1. ZIP فائل extract کریں۔
 2. اس فولڈر میں Terminal / Command Prompt کھولیں۔
 3. `.env.example` کی copy بنا کر اس کا نام `.env` رکھیں۔
-4. `.env` میں اپنی API key درج کریں:
+4. https://aistudio.google.com/apikey پر Google account سے login کر کے **Create API key** دبائیں اور key copy کریں۔
+5. `.env` میں وہ key درج کریں:
    ```
-   OPENAI_API_KEY=apni-api-key-yahan
-   OPENAI_MODEL=gpt-4o-mini
+   GEMINI_API_KEY=apni-free-key-yahan
+   GEMINI_MODEL=gemini-3.8-flash
    ```
-   `OPENAI_MODEL` میں اپنے اکاؤنٹ کے لیے دستیاب model کا نام رکھیں۔
-5. ویب سائٹ چلائیں:
+6. ویب سائٹ چلائیں:
    ```bash
    npm start
    ```
-6. Browser میں `http://localhost:3000` کھولیں۔
+7. Browser میں `http://localhost:3000` کھولیں۔
 
 > `npm install` کی ضرورت نہیں — اس website میں کوئی external package استعمال نہیں ہوا۔
 
@@ -56,7 +56,7 @@ nexora-ai/
 
 ## آن لائن لگانا (Deploy)
 کسی بھی Node.js hosting (مثلاً Render, Railway, VPS) پر یہی فولڈر upload کریں،
-وہاں environment variables میں `OPENAI_API_KEY`, `OPENAI_MODEL` اور `PORT` set کریں،
+وہاں environment variables میں `GEMINI_API_KEY`, `GEMINI_MODEL` اور `PORT` set کریں،
 اور start command `npm start` رکھیں۔
 
 ## اہم سیکیورٹی
