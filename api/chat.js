@@ -65,6 +65,7 @@ module.exports = async (req, res) => {
           model: MODEL,
           stream: true,
           temperature: 0.7,
+          reasoning_effort: 'low',
           messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages],
         }),
       });
