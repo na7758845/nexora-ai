@@ -334,3 +334,18 @@ body.light .pbtn.primary{background:#111!important;color:#fff!important}
 body:not(.light) .pbtn,body:not(.light) .pinput,body:not(.light) input,body:not(.light) select,body:not(.light) textarea{background:#2f2f2f;color:#fff;border:1px solid #555}
 body:not(.light) .pbtn.primary{background:#fff!important;color:#111!important}
 .suggestions .sugg:nth-child(n+5){display:none}
+body.light,body.light *{color:#111!important}
+body.light{background:#fff!important}
+body.light .main,body.light .sidebar,body.light .topbar,body.light .chat-wrap,body.light .composer-area,body.light .pcard,body.light .card,body.light .modal-box,body.light .plus-menu{background:#fff!important}
+body.light .sidebar{background:#f7f7f8!important}
+body.light .card,body.light .pcard,body.light .composer,body.light .plus-menu,body.light .modal-box{border:1px solid #ddd!important}
+body.light .composer{background:#fff!important}
+body.light button,body.light .icon-btn,body.light .top-new,body.light .top-select,body.light .side-menu button,body.light .history-item,body.light .tabs button{background:#f0f0f0!important;color:#111!important;border-color:#ccc!important}
+body.light .tabs button.active,body.light .pbtn.primary,body.light #voiceBtn,body.light #sendBtn{background:#111!important;color:#fff!important}
+body.light .tabs button.active *,body.light .pbtn.primary *,body.light #voiceBtn *{color:#fff!important}
+body.light .msg.user .bubble{background:#ececec!important;color:#111!important}
+body.light .msg.assistant .bubble{background:transparent!important;color:#111!important}
+body.light .logo,body.light .hero-logo{background:#111!important;color:#fff!important}
+body.light .grad{-webkit-text-fill-color:#111!important}
+body.light input,body.light select,body.light textarea{background:#fff!important;color:#111!important}
+body.light .note,body.light small{color:#555!important}
