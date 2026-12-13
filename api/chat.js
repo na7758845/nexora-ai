@@ -1,0 +1,94 @@
+'use strict';
+/* Vercel serverless version of the NEXORA AI chat API (same behaviour as server.js). */
+const API_KEY = (process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+const MODEL = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.8-flash').trim();
+const BASE_URL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
+const SYSTEM_PROMPT =
+  'You are NEXORA AI, a helpful, professional AI assistant. ' +
+  'Reply in the same language the user writes in (Urdu, Roman Urdu, or English). ' +
+  'Be clear, accurate and concise. Use simple formatting when it helps.';
+
+function cleanMessages(input) {
+  if (!Array.isArray(input)) return null;
+  const out = [];
+  for (const m of input.slice(-40)) {
+    if (!m || typeof m.content !== 'string') continue;
+    const role = m.role === 'assistant' ? 'assistant' : 'user';
+    const content = m.content.trim().slice(0, 8000);
+    if (content) out.push({ role, content });
+  }
+  return out.length && out[out.length - 1].role === 'user' ? out : null;
+}
+
+function demoReply(messages) {
+  return (
+    'Aap ka sawal mil gaya: **"' + messages[messages.length - 1].content.slice(0, 200) + '"**\n\n' +
+    'Abhi **Demo Mode** on hai, kyunke GEMINI_API_KEY nahi lagi. Vercel project ki ' +
+    'Settings > Environment Variables mein apni free Gemini key daal kar dobara Deploy karein, ' +
+    'phir NEXORA AI asli jawab degi.'
+  );
+}
+
+module.exports = async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
+  const messages = cleanMessages(body && body.messages);
+  if (!messages) return res.status(400).json({ error: 'Pehle apna sawal likhein.' });
+
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+  });
+  try {
+    if (!API_KEY) {
+      for (const w of demoReply(messages).split(/(?<=\s)/)) {
+        res.write('data: ' + JSON.stringify({ delta: w }) + '\n\n');
+      }
+    } else {
+      const upstream = await fetch(BASE_URL + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + API_KEY },
+        body: JSON.stringify({
+          model: MODEL,
+          stream: true,
+          temperature: 0.7,
+          messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages],
+        }),
+      });
+      if (!upstream.ok || !upstream.body) {
+        const detail = await upstream.text().catch(() => '');
+        console.error('AI provider error', upstream.status, detail.slice(0, 300));
+        res.write('data: ' + JSON.stringify({ error: 'AI service se jawab nahi aaya. API key check karein.' }) + '\n\n');
+      } else {
+        const reader = upstream.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const payload = trimmed.slice(5).trim();
+            if (payload === '[DONE]') continue;
+            try {
+              const json = JSON.parse(payload);
+              const delta = json.choices && json.choices[0] && json.choices[0].delta && json.choices[0].delta.content;
+              if (delta) res.write('data: ' + JSON.stringify({ delta }) + '\n\n');
+            } catch { /* ignore partial chunk */ }
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Chat error:', err.message);
+    res.write('data: ' + JSON.stringify({ error: 'Connection mein masla aaya. Dobara koshish karein.' }) + '\n\n');
+  }
+  res.write('data: [DONE]\n\n');
+  res.end();
+};
