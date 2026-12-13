@@ -321,13 +321,16 @@ input[type=range]{width:100%}
 .composer-area{position:relative;z-index:30}
 .plus-menu{position:relative;z-index:31}
 
-/* contrast + single menu fix */
+
 @media(max-width:900px){.collapse-btn{display:none!important}}
 @media(min-width:901px){.menu-btn{display:none!important}}
-.pbtn,.pinput,input,select,textarea{color:#111!important;background:#fff!important;border:1px solid #888}
-.pbtn.primary{background:#111!important;color:#fff!important}
-body:not(.light) .pbtn,body:not(.light) .pinput,body:not(.light) input,body:not(.light) select,body:not(.light) textarea{background:#2f2f2f!important;color:#fff!important;border-color:#666}
+body.light{--bg:#ffffff;--bg2:#f7f7f8;--panel:#ffffff;--panel2:#ececec;--text:#111111;--muted:#555555;--border:#d9d9d9;--user:#ececec;background:#fff;color:#111}
+body.light .main,body.light .topbar,body.light .chat-wrap{background:#fff!important;color:#111!important}
+body.light .sidebar{background:#f7f7f8!important;color:#111!important}
+body.light .composer{background:#fff!important;border-color:#ccc!important}
+body.light .composer textarea{background:#fff!important;color:#111!important}
+body.light .pbtn,body.light .pinput,body.light input,body.light select,body.light textarea{background:#fff!important;color:#111!important;border:1px solid #bbb}
+body.light .pbtn.primary{background:#111!important;color:#fff!important}
+body:not(.light) .pbtn,body:not(.light) .pinput,body:not(.light) input,body:not(.light) select,body:not(.light) textarea{background:#2f2f2f;color:#fff;border:1px solid #555}
 body:not(.light) .pbtn.primary{background:#fff!important;color:#111!important}
-body.light .composer{background:#fff!important}body.light .composer textarea{color:#111!important;background:#fff!important}
-body.light .topbar,body.light .main{background:#fff;color:#111}
 .suggestions .sugg:nth-child(n+5){display:none}
