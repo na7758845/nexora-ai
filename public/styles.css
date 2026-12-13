@@ -196,7 +196,7 @@ body.thinking .top-title small::after{content:" — soch raha hai...";color:#b4b
 @keyframes orbPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 body.thinking .call-orb{animation-duration:.8s}
 .call-status{color:#b4b4b4;font-size:17px;margin:0}
-.call-controls{display:flex;gap:18px;position:absolute;bottom:44px;right:22px}
+.call-controls{display:flex;gap:18px;position:absolute;bottom:70px;right:22px;z-index:5}
 .call-controls button{width:62px;height:62px;border-radius:50%;border:0;font-size:24px;cursor:pointer;background:#2f2f2f;color:#fff}
 #callClose{background:#fff;color:#000;font-weight:700}
 #callMute.muted{background:#7a1f1f}

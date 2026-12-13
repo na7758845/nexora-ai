@@ -322,6 +322,7 @@ els.input.focus();
     if (e.error === 'not-allowed') alert('Mic ki ijazat nahi mili. Chrome mein Allow dabao.');
     else if (e.error === 'language-not-supported') { rec.lang = 'en-US'; try { rec.start(); listening = true; els.mic.classList.add('listening'); } catch {} }
   };
+  window.__stopRec = () => { try { rec.abort(); } catch {} listening = false; els.mic.classList.remove('listening'); };
   els.mic.addEventListener('click', () => {
     if (listening) { rec.stop(); return; }
     try { rec.start(); listening = true; els.mic.classList.add('listening'); els.input.placeholder = 'Sun raha hoon, bolo...'; } catch {}
@@ -347,9 +348,11 @@ if (els.voice) els.voice.addEventListener('click', () => {
   if (els.mic) els.mic.click();
 });
 $('callClose').addEventListener('click', () => {
-  voiceMode = false;
+  voiceMode = false; callMuted = true;
   $('callScreen').hidden = true;
+  if (window.__stopRec) window.__stopRec();
   if (window.speechSynthesis) speechSynthesis.cancel();
+  if (els.stop && !els.stop.classList.contains('hidden')) els.stop.click();
 });
 $('callMute').addEventListener('click', (e) => {
   callMuted = !callMuted;
