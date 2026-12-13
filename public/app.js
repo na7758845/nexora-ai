@@ -1792,6 +1792,7 @@ function adminBars(last7){
   <p class="note">Neeli salai = messages · Hari salai = tasveerein (pichhle 7 din, is browser ka data)</p>`;
 }
 async function pageAdmin(){
+  panel.classList.remove('hidden');document.querySelector('.chat-wrap').classList.add('hidden');document.querySelector('.composer-area').classList.add('hidden');const _tb=$('chatToolbar');if(_tb)_tb.classList.add('hidden');closeSidebar();
   const token=sessionStorage.getItem('muz_admin_token')||'';
   panel.innerHTML=head('🔐 Admin Dashboard','Sirf website owner ke liye. Aam user yahan nahi aa sakta.')+
     `<div class="pcard" id="adminBody"><p class="note">Check ho raha hai...</p></div>`;

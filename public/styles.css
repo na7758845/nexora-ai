@@ -365,3 +365,6 @@ body.light .note,body.light small{color:#555!important}
 .admin-bar.img{background:#22c55e}
 .admin-bar-col small{text-align:center;color:var(--muted);font-size:11px;line-height:1.35}
 @media(max-width:640px){.admin-grid{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}.admin-bar{width:10px}}
+
+.panel{position:relative;z-index:20}
+.composer-area.hidden,.chat-wrap.hidden{display:none!important}
