@@ -305,10 +305,9 @@ els.input.focus();
 /* Voice input: mic dabao, bolo, alfaaz dabbe mein aa jayenge (Chrome). */
 (function initVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR || !els.mic) { if (els.mic) els.mic.style.display = 'none'; return; }
+  if (!SR || !els.mic) { if (els.mic) els.mic.addEventListener('click', () => alert('Voice sirf Chrome browser mein chalti hai. Link Chrome mein kholo.')); return; }
   const rec = new SR();
   rec.lang = 'ur-PK';
-  if (els.lang) els.lang.addEventListener('click', () => { rec.lang = rec.lang === 'ur-PK' ? 'en-US' : 'ur-PK'; localStorage.setItem('voice_lang', rec.lang); showLang(); });
   rec.interimResults = true;
   let listening = false;
   rec.onresult = (e) => {
@@ -317,11 +316,14 @@ els.input.focus();
     els.input.value = text;
     els.input.dispatchEvent(new Event('input'));
   };
-  rec.onend = () => { listening = false; els.mic.classList.remove('listening'); };
-  rec.onerror = () => { listening = false; els.mic.classList.remove('listening'); };
+  rec.onend = () => { listening = false; els.mic.classList.remove('listening'); if (voiceMode && els.input.value.trim()) sendMessage(); };
+  rec.onerror = (e) => { listening = false; els.mic.classList.remove('listening');
+    if (e.error === 'not-allowed') alert('Mic ki ijazat nahi mili. Chrome mein Allow dabao.');
+    else if (e.error === 'language-not-supported') { rec.lang = 'en-US'; try { rec.start(); listening = true; els.mic.classList.add('listening'); } catch {} }
+  };
   els.mic.addEventListener('click', () => {
     if (listening) { rec.stop(); return; }
-    try { rec.start(); listening = true; els.mic.classList.add('listening'); } catch {}
+    try { rec.start(); listening = true; els.mic.classList.add('listening'); els.input.placeholder = 'Sun raha hoon, bolo...'; } catch {}
   });
 })();
 
