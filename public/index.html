@@ -7,7 +7,7 @@
 <meta name="description" content="MUZAMMIL AI — a fast, professional AI chat website. Ask anything in Urdu, Roman Urdu or English.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
 <div class="app">
@@ -26,11 +26,16 @@
     <button class="new-chat" id="newChatBtn" type="button">+ &nbsp;New Chat</button>
 
     <nav class="side-menu">
-      <button type="button" data-prompt="Mere liye ek khoobsurat tasveer ka khayal aur tafseeli prompt banao.">&#128444; Images</button>
-      <button type="button" id="libraryBtn">&#128218; Library</button>
-      <button type="button" id="customizeBtn">&#9881; Customize</button>
-      <button type="button" data-prompt="Mere naye project ke liye mukammal plan banao, pehle mujh se sawal poochho.">&#128193; Projects</button>
-      <button type="button" data-prompt="Aaj ke liye 5 dilchasp naye khayal aur ideas do.">&#10024; Explore</button>
+      <button type="button" data-page="home">&#127968; Home / Chat</button>
+      <button type="button" data-page="images">&#128444; Images Studio</button>
+      <button type="button" data-page="library">&#128218; Library</button>
+      <button type="button" data-page="customize">&#129302; Customize AI</button>
+      <button type="button" data-page="projects">&#128193; Projects</button>
+      <button type="button" data-page="remote">&#128225; Remote</button>
+      <button type="button" data-page="explore">&#10024; Explore</button>
+      <button type="button" data-page="voice">&#127908; Voice Mode</button>
+      <button type="button" data-page="documents">&#128196; Documents</button>
+      <button type="button" data-page="settings">&#9881; Settings</button>
     </nav>
 <div class="search-box">
       <input id="searchInput" type="search" placeholder="Search chats..." aria-label="Search chats">
@@ -58,10 +63,19 @@
         <strong>MUZAMMIL AI</strong>
         <small id="modeLabel">AI Assistant</small>
       </div>
+      <select id="modelSelect" class="top-select" title="Model / Mode"><option value="fast">Fast Mode</option><option value="advanced">Advanced Mode</option><option value="reasoning">Reasoning Mode</option></select>
       <button class="top-new" id="topNewBtn" type="button">+ New</button>
     </header>
 
-    <section class="chat-wrap" id="chatWrap">
+    <div class="chat-toolbar" id="chatToolbar">
+        <button type="button" id="tempChatBtn">&#128373; Temporary Chat</button>
+        <button type="button" id="webSearchBtn">&#127760; Web Search</button>
+        <button type="button" id="deepResearchBtn">&#128269; Deep Research</button>
+        <button type="button" id="shareChatBtn">&#128279; Share</button>
+        <button type="button" id="chatMenuBtn">&#8943; Chat Options</button>
+        <span id="modeNote" class="mode-note"></span>
+      </div>
+      <section class="chat-wrap" id="chatWrap">
       <div class="welcome" id="welcome">
         <div class="hero-logo avatar-anim" id="heroAvatar">M</div>
         <h1>Assalam-o-Alaikum, main <span class="grad">MUZAMMIL AI</span> hoon</h1>
@@ -88,7 +102,7 @@
     <footer class="composer-area">
       <div class="composer">
         <button id="plusBtn" type="button" aria-label="Photo ya file bhejo" title="Photo bhejo">+</button>
-        <input id="fileInput" type="file" accept="image/*" hidden>
+        <input id="fileInput" type="file" accept="image/*,.pdf,.doc,.docx,.txt,.md,.csv,.xls,.xlsx,.ppt,.pptx" hidden>
         <textarea id="input" rows="1" maxlength="8000"
           placeholder="Ask MUZAMMIL AI"></textarea>
         <button id="micBtn" type="button" aria-label="Voice se bolo" title="Voice se bolo">&#127908;</button>
@@ -99,7 +113,8 @@
       <div id="attachPreview" class="attach-preview hidden"></div>
       <div class="hint">MUZAMMIL AI ghalti kar sakta hai. Zaroori maloomat khud bhi check kar lein.</div>
     </footer>
-  </main>
+  <section id="pagePanel" class="page-panel hidden"></section>
+    </main>
 </div>
 
 
@@ -111,6 +126,6 @@
       <button id="callClose" type="button" aria-label="Call band karo">&#10005;</button>
     </div>
   </div>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
