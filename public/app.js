@@ -592,8 +592,8 @@ const panel=$('pagePanel');
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{alert('Storage full hai. Library se kuch delete karo.')}}};
 const esc=escapeHtml;
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
-function openPage(name){ if(name==='home'){panel.classList.add('hidden');document.querySelector('.chat-wrap').classList.remove('hidden');document.querySelector('.composer-area').classList.remove('hidden');$('chatToolbar').classList.remove('hidden');closeSidebar();return;}
-  panel.classList.remove('hidden');document.querySelector('.chat-wrap').classList.add('hidden');document.querySelector('.composer-area').classList.add('hidden');$('chatToolbar').classList.add('hidden');closeSidebar();
+function openPage(name){ if(name==='home'){panel.classList.add('hidden');document.querySelector('.chat-wrap').classList.remove('hidden');document.querySelector('.composer-area').style.display='';document.querySelector('.chat-wrap').style.display='';closeSidebar();return;}
+  panel.classList.remove('hidden');document.querySelector('.chat-wrap').style.display='none';document.querySelector('.composer-area').style.display='none';closeSidebar();
   ({images:pageImages,library:pageLibrary,customize:pageCustomize,projects:pageProjects,remote:pageRemote,explore:pageExplore,voice:pageVoice,documents:pageDocuments,settings:pageSettings,admin:pageAdmin}[name]||pageExplore)();
   panel.scrollTop=0;
 }
@@ -1792,7 +1792,7 @@ function adminBars(last7){
   <p class="note">Neeli salai = messages · Hari salai = tasveerein (pichhle 7 din, is browser ka data)</p>`;
 }
 async function pageAdmin(){
-  panel.classList.remove('hidden');document.querySelector('.chat-wrap').classList.add('hidden');document.querySelector('.composer-area').classList.add('hidden');const _tb=$('chatToolbar');if(_tb)_tb.classList.add('hidden');closeSidebar();
+  panel.classList.remove('hidden');document.querySelector('.chat-wrap').classList.add('hidden');document.querySelector('.composer-area').style.display='none';document.querySelector('.chat-wrap').style.display='none';const _tb=$('chatToolbar');if(_tb)_tb.classList.add('hidden');closeSidebar();
   const token=sessionStorage.getItem('muz_admin_token')||'';
   panel.innerHTML=head('🔐 Admin Dashboard','Sirf website owner ke liye. Aam user yahan nahi aa sakta.')+
     `<div class="pcard" id="adminBody"><p class="note">Check ho raha hai...</p></div>`;
