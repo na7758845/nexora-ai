@@ -9,6 +9,6 @@ module.exports = (req, res) => {
       if (key) break;
     }
   }
-  const model = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.8-flash').trim();
+  const model = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.5-flash-lite').trim();
   res.status(200).json({ ok: true, name: 'NEXORA AI', mode: key ? 'live' : 'demo', model });
 };

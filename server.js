@@ -36,7 +36,7 @@ function envKey() {
   return '';
 }
 const API_KEY = envKey();
-const MODEL = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.8-flash').trim();
+const MODEL = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.5-flash-lite').trim();
 const BASE_URL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_BODY = 128 * 1024; // 128 KB

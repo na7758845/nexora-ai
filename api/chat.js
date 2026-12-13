@@ -12,7 +12,7 @@ function envKey() {
   return '';
 }
 const API_KEY = envKey();
-const MODEL = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.8-flash').trim();
+const MODEL = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.5-flash-lite').trim();
 const BASE_URL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
 const SYSTEM_PROMPT =
   'You are NEXORA AI, a helpful, professional AI assistant. ' +
