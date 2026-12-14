@@ -15,6 +15,7 @@ function envKey() {
 const API_KEY = envKey();
 const IMAGE_MODEL = (process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image').trim();
 
+const _rl=new Map();function rateLimited(req,limit){const ip=String((req.headers&&req.headers['x-forwarded-for'])||(req.socket&&req.socket.remoteAddress)||'unknown').split(',')[0].trim();const now=Date.now();const arr=(_rl.get(ip)||[]).filter(t=>now-t<60000);arr.push(now);_rl.set(ip,arr);return arr.length>limit;}
 module.exports = async (req, res) => {
   if (!res.status) { res.status = (code) => { res.statusCode = code; return res; }; res.json = (obj) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); return res; }; }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -30,6 +31,8 @@ module.exports = async (req, res) => {
   }
   const prompt = String(body.prompt || '').trim().slice(0, 4000);
   const reference = typeof body.reference === 'string' && body.reference.startsWith('data:image/') ? body.reference : '';
+  if(rateLimited(req,10))return res.status(429).json({error:'Too many image requests. Please wait a minute.'});
+  if(/\b(child sexual|csam|nude child)\b/i.test(prompt))return res.status(400).json({error:'I cannot create that image.'});
   if (!prompt) return res.status(400).json({ error: 'Please enter an image description (prompt).' });
   if (!API_KEY) return res.status(503).json({ error: 'The image service key (GEMINI_API_KEY) is not configured on the server.', code: 'no_key' });
 

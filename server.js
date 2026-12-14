@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const adminHandler = require('./api/admin');
 const imageHandler = require('./api/image');
+const chatHandler = require('./api/chat');
 
 // ---------- .env loader (koi package nahi chahiye) ----------
 (function loadEnv() {
@@ -257,7 +258,8 @@ const server = http.createServer((req, res) => {
   }
   if (url.pathname === '/api/chat') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
-    return handleChat(req, res);
+    securityHeaders(res);
+    return chatHandler(req, res);
   }
   if (req.method !== 'GET') return sendJson(res, 405, { error: 'Method not allowed' });
   serveStatic(req, res, url.pathname);

@@ -15,7 +15,7 @@ const API_KEY = envKey();
 const MODEL = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.5-flash-lite').trim();
 const BASE_URL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
 const SYSTEM_PROMPT =
-  'You are MUZAMMIL AI, a helpful, professional AI assistant. ' +
+  'You are MUZAMMIL AI, a helpful, professional AI assistant. Refuse requests for illegal, harmful, sexual content involving minors, weapons instructions, or harassment; offer a safe alternative instead. ' +
   'Always reply in the exact same language the user used: Urdu question = Urdu reply, English question = English reply, Roman Urdu = Roman Urdu. ' +
   'Be clear, accurate and concise. Use simple formatting when it helps.';
 
@@ -54,13 +54,44 @@ async function transcribe(req,res,body){
   }catch(e){return res.status(502).json({error:'Could not understand the audio. Please try again.'});}
 }
 
+
+const _rl=new Map();
+function rateLimited(req,limit){const ip=String((req.headers&&req.headers['x-forwarded-for'])||(req.socket&&req.socket.remoteAddress)||'unknown').split(',')[0].trim();const now=Date.now();const arr=(_rl.get(ip)||[]).filter(t=>now-t<60000);arr.push(now);_rl.set(ip,arr);if(_rl.size>5000)_rl.clear();return arr.length>limit;}
+const BLOCKED=/\b(child sexual|csam|make a bomb|build a bomb|how to make explosives)\b/i;
+async function groundedOrPdf(req,res,body,messages){
+  const parts=[];const hist=messages.slice(0,-1).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:typeof m.content==='string'?m.content:(m.content[0]&&m.content[0].text)||''}]}));
+  const last=messages[messages.length-1];parts.push({text:typeof last.content==='string'?last.content:last.content[0].text});
+  if(Array.isArray(last.content)&&last.content[1]){const m=last.content[1].image_url.url.match(/^data:(image\/[a-z+.-]+);base64,(.+)$/);if(m)parts.push({inline_data:{mime_type:m[1],data:m[2]}});}
+  if(body.pdf&&typeof body.pdf==='string'){const m=body.pdf.match(/^data:application\/pdf;base64,(.+)$/);if(!m||m[1].length>14000000){res.write('data: '+JSON.stringify({error:'PDF is invalid or too large (max about 10 MB).'})+'\n\n');return;}parts.push({inline_data:{mime_type:'application/pdf',data:m[1]}});}
+  const payload={systemInstruction:{parts:[{text:SYSTEM_PROMPT}]},contents:[...hist,{role:'user',parts}]};
+  if(body.search)payload.tools=[{google_search:{}}];
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':API_KEY},body:JSON.stringify(payload)});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok){console.error('grounded',r.status,JSON.stringify(data).slice(0,300));res.write('data: '+JSON.stringify({error:body.search?'Web search is not available for this model/key right now. Turn search off and try again.':'Could not analyze the file. Please try a smaller PDF.'})+'\n\n');return;}
+  const cand=(data.candidates||[])[0]||{};const text=((cand.content||{}).parts||[]).map(p=>p.text||'').join('');
+  if(text)res.write('data: '+JSON.stringify({delta:text})+'\n\n');
+  const chunks=((cand.groundingMetadata||{}).groundingChunks)||[];const sources=chunks.map(c=>c.web&&{title:c.web.title||c.web.uri,uri:c.web.uri}).filter(Boolean);
+  if(sources.length)res.write('data: '+JSON.stringify({sources})+'\n\n');
+  else if(body.search)res.write('data: '+JSON.stringify({delta:'\n\n*(No web sources were returned for this answer.)*'})+'\n\n');
+}
+
 module.exports = async (req, res) => {
+  if (!res.status) { res.status = (code) => { res.statusCode = code; return res; }; res.json = (obj) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); return res; }; }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   let body = req.body;
+  if (body === undefined) {
+    body = await new Promise((resolve) => { let size = 0; const chunks = [];
+      req.on('data', (c) => { size += c.length; if (size > 16 * 1024 * 1024) { resolve({}); req.destroy(); return; } chunks.push(c); });
+      req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { resolve({}); } });
+      req.on('error', () => resolve({})); });
+  }
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
   if (body && body.audio) return transcribe(req, res, body);
+  if(rateLimited(req,30))return res.status(429).json({error:'Too many requests. Please wait a minute and try again.'});
   const messages = cleanMessages(body && body.messages);
-  if (!messages) return res.status(400).json({ error: 'Pehle apna sawal likhein.' });
+  if (!messages) return res.status(400).json({ error: 'Please type your question first.' });
+  const _last=messages[messages.length-1];const _lt=typeof _last.content==='string'?_last.content:(_last.content[0]||{}).text||'';
+  if(BLOCKED.test(_lt))return res.status(400).json({error:'I cannot help with that request. I can help with a safe alternative instead.'});
 
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -72,6 +103,8 @@ module.exports = async (req, res) => {
       for (const w of demoReply(messages).split(/(?<=\s)/)) {
         res.write('data: ' + JSON.stringify({ delta: w }) + '\n\n');
       }
+    } else if (body && (body.search || body.pdf)) {
+      await groundedOrPdf(req,res,body,messages);
     } else {
       const upstream = await fetch(BASE_URL + '/chat/completions', {
         method: 'POST',

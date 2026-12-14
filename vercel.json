@@ -25,6 +25,22 @@
     {
       "destination": "/public/manifest.webmanifest",
       "source": "/manifest.webmanifest"
+    },
+    {
+      "source": "/sw.js",
+      "destination": "/public/sw.js"
+    },
+    {
+      "source": "/privacy.html",
+      "destination": "/public/privacy.html"
+    },
+    {
+      "source": "/terms.html",
+      "destination": "/public/terms.html"
+    },
+    {
+      "source": "/index.html",
+      "destination": "/public/index.html"
     }
   ],
   "headers": [
