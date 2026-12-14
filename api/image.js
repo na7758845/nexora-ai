@@ -74,7 +74,7 @@ module.exports = async (req, res) => {
       const quota = r.status === 429 || /quota|rate/i.test(msg);
       return res.status(502).json({
         error: quota
-          ? 'Aaj ki free limit khatam ho gayi hai, kal dobara koshish karna. / Today\'s free limit is finished, please try again tomorrow.'
+          ? 'Today\'s free limit is finished, please try again tomorrow.'
           : 'The image could not be created: ' + String(msg).slice(0, 200),
         code: quota ? 'quota' : 'provider',
       });

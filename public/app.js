@@ -378,10 +378,10 @@ function imgDailyRemaining(){return Math.max(0,IMG_DAILY_MAX-imgDailyState().cou
 function imgDailyAdd(n){const v=imgDailyState();v.count+=n;try{localStorage.setItem('muz_img_daily',JSON.stringify(v));}catch{}}
 function imgLimitMsg(urdu){return urdu
   ? 'Bhai, aaj ki free limit khatam ho gayi hai (roz sirf 3 tasveerein/edit). Kal dobara koshish karna.'
-  : "Today's free limit is finished (only 3 images/edits per day). Please try again tomorrow. / Aaj ki free limit khatam ho gayi hai, kal dobara koshish karna.";}
+  : "Today's free limit is finished (only 3 images/edits per day). Please try again tomorrow.";}
 function imgQuotaMsg(urdu){return urdu
   ? 'Bhai, aaj ki free limit khatam ho gayi hai, kal dobara koshish karna. Main koi dusri ajnabi tasveer nahi dunga.'
-  : "Today's free limit is finished. Please try again tomorrow. / Aaj ki free limit khatam ho gayi hai, kal dobara koshish karna. No unrelated image has been substituted.";}
+  : "Today's free limit is finished. Please try again tomorrow. No unrelated image has been substituted.";}
 function isQuotaErr(data,msg){return (data&&data.code==='quota')||/quota|free limit|rate limit/i.test(msg||'');}
 async function generateChatImage(prompt, reference, bubble) {
   const urduReply=/[\u0600-\u06FF]|\b(tasveer|banao|bana do|kar do|karo|chahiye|badal|behtar|kapde|roshni)\b/i.test(prompt);
@@ -407,7 +407,7 @@ async function generateChatImage(prompt, reference, bubble) {
   if (quotaErr) return { content: imgQuotaMsg(urduReply), prompt };
   if (reference) {
     /* Asal photo edit fail ho to dusri ajnabi tasveer kabhi nahi deni */
-    return { content: urduReply ? 'Maafi bhai, tumhari photo edit nahi ho saki: ' + errMsg + ' Main koi dusri ajnabi tasveer nahi dunga. Dobara koshish karo.' : 'Sorry, your photo could not be edited: ' + errMsg + ' No unrelated image has been substituted. Please try again. / Maafi bhai, tumhari photo edit nahi ho saki, koi dusri tasveer nahi di gayi.', prompt };
+    return { content: urduReply ? 'Maafi bhai, tumhari photo edit nahi ho saki: ' + errMsg + ' Main koi dusri ajnabi tasveer nahi dunga. Dobara koshish karo.' : 'Sorry, your photo could not be edited: ' + errMsg + ' No unrelated image has been substituted. Please try again.', prompt };
   }
   return { content: urduReply ? 'Maafi bhai, tasveer nahi bani: ' + errMsg + ' Main apni taraf se koi faltu tasveer nahi dunga. Dobara koshish karo.' : 'Sorry, the image could not be created: ' + errMsg + ' No substitute image has been given. Please try again. / Maafi bhai, tasveer nahi bani, koi dusri tasveer nahi di gayi.', prompt };
 }
@@ -1765,7 +1765,7 @@ pageImages=function(){
       const span=document.createElement('span');
       span.textContent=cancelled?'⏹ Generation cancelled.':
         (e.quota?'❌ '+imgQuotaMsg(false):
-        '❌ '+(reference?'Your photo could not be edited. No unrelated image has been substituted. / Tumhari photo edit nahi ho saki, koi dusri tasveer nahi di gayi. ':'The image could not be created. No substitute image has been given. / Tasveer nahi bani, koi dusri tasveer nahi di gayi. ')+(e.name==='AbortError'?'It took too long (timeout).':e.message));
+        '❌ '+(reference?'Your photo could not be edited. No unrelated image has been substituted. ':'The image could not be created. No substitute image has been given. ')+(e.name==='AbortError'?'It took too long (timeout).':e.message));
       $i('imStatus').appendChild(span);
       if(!cancelled&&!e.quota)p3btn($i('imStatus'),'↻ Retry',()=>generate(p));
     }finally{aborter=null;dailyNote();}
@@ -1816,7 +1816,7 @@ pageImages=function(){
       showResult(item);showCompare(editOriginal,small);renderList();
       $i('imEditStatus').textContent='✅ Edit ready — this is your original photo with only the requested change. Compare before and after below.';
     }catch(e){
-      $i('imEditStatus').textContent=e.quota?'❌ '+imgQuotaMsg(false):'❌ '+e.message+' No unrelated image was substituted. / Koi dusri tasveer nahi di gayi.';
+      $i('imEditStatus').textContent=e.quota?'❌ '+imgQuotaMsg(false):'❌ '+e.message+' No unrelated image was substituted.';
     }
   };
   $i('imEditLocal').onclick=()=>{
