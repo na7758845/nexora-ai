@@ -407,3 +407,5 @@ body.thinking
 .composer textarea{flex:1 1 auto;min-width:0;width:100%}
 .composer button{flex:0 0 auto}
 @media(max-width:640px){.composer{gap:6px;padding:6px}.composer button{min-width:40px;height:40px;padding:0 8px}}
+
+.explore-thumb{width:100%;aspect-ratio:1;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;text-align:center;color:#fff;font-size:13px;line-height:1.45}

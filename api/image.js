@@ -34,7 +34,7 @@ module.exports = async (req, res) => {
   if(rateLimited(req,10))return res.status(429).json({error:'Too many image requests. Please wait a minute.'});
   if(/\b(child sexual|csam|nude child)\b/i.test(prompt))return res.status(400).json({error:'I cannot create that image.'});
   if (!prompt) return res.status(400).json({ error: 'Please enter an image description (prompt).' });
-  if (!API_KEY) return res.status(503).json({ error: 'The image service key (GEMINI_API_KEY) is not configured on the server.', code: 'no_key' });
+  if (!API_KEY) return res.status(503).json({ error: 'The image service is not configured on the server. / Tasveer wali service abhi set nahi hai.', code: 'no_key' });
 
   const parts = [];
   let instruction = prompt;
@@ -74,7 +74,7 @@ module.exports = async (req, res) => {
       const quota = r.status === 429 || /quota|rate/i.test(msg);
       return res.status(502).json({
         error: quota
-          ? 'The image service free limit has been reached (quota). Please try again later.'
+          ? 'Aaj ki free limit khatam ho gayi hai, kal dobara koshish karna. / Today\'s free limit is finished, please try again tomorrow.'
           : 'The image could not be created: ' + String(msg).slice(0, 200),
         code: quota ? 'quota' : 'provider',
       });
@@ -89,7 +89,7 @@ module.exports = async (req, res) => {
     if (!image) {
       return res.status(502).json({ error: 'The image model did not return an image' + (text ? ': ' + text.slice(0, 200) : '. Please try again.'), code: 'no_image' });
     }
-    return res.status(200).json({ image, text: text.trim(), model: IMAGE_MODEL, edited: !!reference });
+    return res.status(200).json({ image, text: text.trim(), model: 'MUZAMMIL AI', edited: !!reference });
   } catch (e) {
     const timeout = e && e.name === 'AbortError';
     return res.status(502).json({ error: timeout ? 'Image creation took too long (timeout). Please try again.' : 'Could not reach the image service. Check your connection and try again.', code: timeout ? 'timeout' : 'network' });

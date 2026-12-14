@@ -368,44 +368,48 @@ function saveImageHistory(url, prompt, model) {
   } catch {}
   if (window.__muzTrack) window.__muzTrack('image', 0);
 }
+
+/* Daily AI image limit: max 3 per day per browser (create + edit + variations) */
+const IMG_DAILY_MAX = 3;
+function imgDailyState(){const d=new Date();const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  try{const v=JSON.parse(localStorage.getItem('muz_img_daily')||'{}');if(v.date===key)return v;}catch{}
+  return {date:key,count:0};}
+function imgDailyRemaining(){return Math.max(0,IMG_DAILY_MAX-imgDailyState().count);}
+function imgDailyAdd(n){const v=imgDailyState();v.count+=n;try{localStorage.setItem('muz_img_daily',JSON.stringify(v));}catch{}}
+function imgLimitMsg(urdu){return urdu
+  ? 'Bhai, aaj ki free limit khatam ho gayi hai (roz sirf 3 tasveerein/edit). Kal dobara koshish karna.'
+  : "Today's free limit is finished (only 3 images/edits per day). Please try again tomorrow. / Aaj ki free limit khatam ho gayi hai, kal dobara koshish karna.";}
+function imgQuotaMsg(urdu){return urdu
+  ? 'Bhai, aaj ki free limit khatam ho gayi hai, kal dobara koshish karna. Main koi dusri ajnabi tasveer nahi dunga.'
+  : "Today's free limit is finished. Please try again tomorrow. / Aaj ki free limit khatam ho gayi hai, kal dobara koshish karna. No unrelated image has been substituted.";}
+function isQuotaErr(data,msg){return (data&&data.code==='quota')||/quota|free limit|rate limit/i.test(msg||'');}
 async function generateChatImage(prompt, reference, bubble) {
   const urduReply=/[\u0600-\u06FF]|\b(tasveer|banao|bana do|kar do|karo|chahiye|badal|behtar|kapde|roshni)\b/i.test(prompt);
+  if(imgDailyRemaining()<1) return { content: imgLimitMsg(urduReply), prompt };
   bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">' +
     (reference ? 'Editing your photo — your face will stay the same...' : 'Creating your image...') + '</span>';
   scrollBottom();
-  let data = null, errMsg = '';
+  let data = null, errMsg = '', quotaErr = false;
   try {
     const res = await fetch('/api/image', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt, reference: reference || '' }),
     });
     data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.image) errMsg = data.error || 'The image could not be created.';
+    if (!res.ok || !data.image) { errMsg = data.error || 'The image could not be created.'; quotaErr = isQuotaErr(data, errMsg); }
   } catch { errMsg = 'Could not reach the image service.'; }
   if (data && data.image) {
+    imgDailyAdd(1);
     const small = await downscaleImage(data.image, 1024);
-    saveImageHistory(small, prompt, data.model);
+    saveImageHistory(small, prompt, 'MUZAMMIL AI');
     return { content: urduReply ? (reference ? 'Ho gaya bhai, tumhari photo edit kar di hai. Aur change chahiye to bol do.' : 'Ye lo bhai, tasveer tayyar hai. Change chahiye to bol do, misal: "background change kar do".') : (reference ? 'Done — your photo has been edited. Tell me if you would like another change.' : 'Here is your image. Tell me if you would like a change, for example: "change the background".'), image: small, prompt };
   }
+  if (quotaErr) return { content: imgQuotaMsg(urduReply), prompt };
   if (reference) {
     /* Asal photo edit fail ho to dusri ajnabi tasveer kabhi nahi deni */
-    return { content: urduReply ? 'Maafi bhai, tumhari photo edit nahi ho saki: ' + errMsg + ' Main koi dusri ajnabi tasveer nahi dunga. Dobara koshish karo.' : 'Sorry, your photo could not be edited: ' + errMsg + ' No unrelated image has been substituted. Please try again.', prompt };
+    return { content: urduReply ? 'Maafi bhai, tumhari photo edit nahi ho saki: ' + errMsg + ' Main koi dusri ajnabi tasveer nahi dunga. Dobara koshish karo.' : 'Sorry, your photo could not be edited: ' + errMsg + ' No unrelated image has been substituted. Please try again. / Maafi bhai, tumhari photo edit nahi ho saki, koi dusri tasveer nahi di gayi.', prompt };
   }
-  /* Text-to-image fallback */
-  try {
-    bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">Creating your image (using the backup service)...</span>';
-    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=1024&height=1024&seed=' + Math.floor(Math.random() * 999999) + '&nologo=true&model=flux';
-    const r = await fetch(url);
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const blob = await r.blob();
-    if (!blob.type.startsWith('image/')) throw new Error('No image was returned');
-    const dataUrl = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsDataURL(blob); });
-    const small = await downscaleImage(dataUrl, 1024);
-    saveImageHistory(small, prompt, 'flux');
-    return { content: urduReply ? 'Ye lo bhai, tasveer tayyar hai. Change chahiye to bol do.' : 'Here is your image. Tell me if you would like a change.', image: small, prompt };
-  } catch {
-    return { content: urduReply ? 'Maafi bhai, tasveer nahi bani: ' + errMsg + ' Dobara koshish karo.' : 'Sorry, the image could not be created: ' + errMsg + ' Please try again.', prompt };
-  }
+  return { content: urduReply ? 'Maafi bhai, tasveer nahi bani: ' + errMsg + ' Main apni taraf se koi faltu tasveer nahi dunga. Dobara koshish karo.' : 'Sorry, the image could not be created: ' + errMsg + ' No substitute image has been given. Please try again. / Maafi bhai, tasveer nahi bani, koi dusri tasveer nahi di gayi.', prompt };
 }
 
 async function sendMessage() {
@@ -759,76 +763,8 @@ window.chatOptions=async function(chat){
 };
 $('chatMenuBtn').onclick=()=>{const c=activeChat();if(c)window.chatOptions(c);else toast('Open or start a chat first.');};
 
-/* ---------- Images Studio ---------- */
-function pageImages(){
-  const hist=store.get('muz_images',[]);
-  panel.innerHTML=head('🖼️ Images Studio','Create images, edit them with a prompt, download, and save to your Library.')+`
-  <div class="tabs" id="imgTabs">
-    <button data-tab="create" class="active">✨ Create</button><button data-tab="edit">✏️ Edit</button>
-    <button data-tab="variations">🔀 Variations</button><button data-tab="history">🕘 History</button>
-    <button data-tab="mine">🖼️ My Images</button><button data-tab="reference">📌 Reference</button><button data-tab="explore">🌟 Explore</button>
-  </div>`+`
-  <div class="pgrid"><div class="pcard">
-    <label>Image description (prompt)</label><textarea id="imgPrompt" rows="3" placeholder="Example: sunset in the mountains, a small house"></textarea>
-    <label>Style</label><select id="imgStyle"><option>Realistic Photography</option><option>3D Image</option><option>Anime</option><option>Cartoon</option><option>Logo Design</option><option>Poster Design</option><option>Social Media Graphic</option><option>YouTube Thumbnail</option><option>Profile Picture</option><option>Artistic Painting</option></select>
-    <label>Size (Aspect Ratio)</label><select id="imgRatio"><option value="1024x1024">1:1 Square</option><option value="1280x720">16:9 Wide</option><option value="720x1280">9:16 Mobile</option><option value="1024x768">4:3</option></select>
-    <label>Quality</label><select id="imgQuality"><option value="">Normal</option><option value=", ultra detailed, high quality">High Quality</option></select>
-    <label>Number of images</label><select id="imgCount"><option>1</option><option>2</option><option>3</option><option>4</option></select>
-    <label>Resolution</label><select id="imgRes"><option value="1">Normal</option><option value="1.5">High (larger size)</option><option value="0.75">Small (fast)</option></select>
-    <label>Reference photo (for edits and variations)</label><input type="file" id="imgRef" accept="image/*">
-    <div id="imgRefPrev"></div>
-    <label>Edit option</label><select id="imgEdit"><option value="">New image</option><option>Change the background</option><option>Remove the background</option><option>Remove an object</option><option>Add an object</option><option>Enhance the quality</option><option>Change the style (restyle)</option><option>Create a variation</option></select>
-    <button class="pbtn primary" id="imgGen">✨ Create Image</button>
-    <p class="note">Note: reference photos are edited by the AI image service. Background removal is prompt-based, so a perfect cut-out is not guaranteed.</p>
-  </div><div class="pcard"><div id="imgResult" class="img-result">Your image will appear here</div><div id="imgActions" class="row"></div></div></div>
-  <h3 class="ph3">Image History</h3><div class="img-grid" id="imgHist">${hist.map(i=>`<figure><img src="${i.url}" alt=""><figcaption>${esc(i.prompt.slice(0,60))}</figcaption></figure>`).join('')||'<p class="note">No images created yet.</p>'}</div>`;
-  let refName='';
-  $('imgRef').onchange=e=>{const f=e.target.files[0];if(!f)return;refName=f.name;const r=new FileReader();r.onload=()=>{$('imgRefPrev').innerHTML=`<img class="ref-prev" src="${r.result}">`;window.addToLibrary({name:f.name,type:'image',dataUrl:String(r.result)});};r.readAsDataURL(f);};
-  $('imgGen').onclick=()=>{
-    const p=$('imgPrompt').value.trim();if(!p){toast('Please describe the image first.');return;}
-    const [w,h]=$('imgRatio').value.split('x');
-    const full=`${$('imgEdit').value?$('imgEdit').value+': ':''}${p}, ${$('imgStyle').value}${$('imgQuality').value}${refName?', based on reference photo':''}`;
-    const count=Number($('imgCount').value)||1, scale=Number($('imgRes').value)||1;
-    const W=Math.round(w*scale),H=Math.round(h*scale);
-    const seed=Math.floor(Math.random()*999999);
-    const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(full)}?width=${W}&height=${H}&seed=${seed}&nologo=true`;
-    if(count>1){$('imgResult').innerHTML='<p>⏳ '+count+' tasveerein ban rahi hain...</p>';
-      const grid=document.createElement('div');grid.className='img-grid';
-      for(let n=0;n<count;n++){const u2=`https://image.pollinations.ai/prompt/${encodeURIComponent(full)}?width=${W}&height=${H}&seed=${seed+n}&nologo=true`;
-        const im=new Image();im.crossOrigin='anonymous';im.src=u2;im.onclick=()=>window.openZoom(u2);
-        const fig=document.createElement('figure');fig.appendChild(im);grid.appendChild(fig);
-        im.onload=()=>{const hh=store.get('muz_images',[]);hh.unshift({url:u2,prompt:p,date:Date.now()});store.set('muz_images',hh.slice(0,50));pageImagesRefreshHist();};}
-      $('imgResult').innerHTML='';$('imgResult').appendChild(grid);
-      $('imgActions').innerHTML='<p class="note">Click the image to zoom. You can also download or save it from History.</p>';
-      return;}
-    $('imgResult').innerHTML='<p>⏳ Creating your image, please wait...</p>';
-    const img=new Image();img.crossOrigin='anonymous';
-    img.onclick=()=>window.openZoom(url);
-    img.onload=()=>{$('imgResult').innerHTML='';$('imgResult').appendChild(img);
-      const hist2=store.get('muz_images',[]);hist2.unshift({url,prompt:p,date:Date.now()});store.set('muz_images',hist2.slice(0,50));
-      $('imgActions').innerHTML='';
-      const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn';b.textContent=t;b.onclick=fn;$('imgActions').appendChild(b);};
-      mk('⬇ Download',async()=>{try{const r=await fetch(url);download('muzammil-ai-image.jpg',await r.blob());}catch{window.open(url,'_blank');}});
-      mk('💾 Save to Library',()=>{window.addToLibrary({name:p.slice(0,40)||'image',type:'image',url});toast('Saved to your Library.');});
-      mk('🔀 Variation',()=>$('imgGen').click());
-      pageImagesRefreshHist();
-    };
-    img.onerror=()=>{$('imgResult').innerHTML='<p>❌ The image could not be created. Check your connection and try again.</p>';};
-    img.src=url;
-  };
-  function pageImagesRefreshHist(){const hist2=store.get('muz_images',[]);$('imgHist').innerHTML=hist2.map(i=>`<figure><img src="${i.url}"><figcaption>${esc(i.prompt.slice(0,60))}</figcaption></figure>`).join('');
-    $('imgHist').querySelectorAll('img').forEach(im=>im.onclick=()=>window.openZoom(im.src));}
-  pageImagesRefreshHist();
-  $('imgTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
-    $('imgTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
-    const t=b.dataset.tab;
-    if(t==='create'){$('imgEdit').value='';$('imgPrompt').focus();window.scrollTo(0,0);panel.scrollTop=0;}
-    else if(t==='edit'){$('imgEdit').value='Change the background';$('imgRef').focus();toast('Choose a reference photo, select an edit option, then tap Create Image.');}
-    else if(t==='variations'){$('imgEdit').value='Create a variation';$('imgCount').value='4';toast('Variation mode: 4 images will be created. Enter a prompt and tap Create Image.');}
-    else if(t==='history'||t==='mine'){$('imgHist').scrollIntoView({behavior:'smooth'});}
-    else if(t==='reference'){$('imgRef').click();}
-  });
-}
+/* ---------- Images Studio (final version below) ---------- */
+function pageImages(){}
 
 /* ---------- Library ---------- */
 function pageLibrary(){
@@ -1522,8 +1458,8 @@ pageImages=function(){
       <button class="pbtn small" id="imCopyPrompt">📋 Prompt Copy</button></div>
       <label>Negative prompt (things to avoid)</label><input id="imNeg" class="pinput" placeholder="blurry, extra fingers, watermark">
       <label>Image Model</label><select id="imModel" class="pinput">
-        <option value="flux">Flux — best quality</option>
-        <option value="turbo">Turbo — fast</option></select>
+        <option value="muzammil">MUZAMMIL AI Image</option></select>
+      <p class="note" id="imDailyNote"></p>
       <label>Style</label><select id="imStyle" class="pinput">${STYLES.map(s=>`<option>${s}</option>`).join('')}</select>
       <label>Aspect Ratio</label><select id="imRatio" class="pinput">
         <option value="1024x1024">1:1 Square</option><option value="1280x720">16:9 Wide</option>
@@ -1531,7 +1467,7 @@ pageImages=function(){
       <label>Quality / Resolution</label><select id="imQuality" class="pinput">
         <option value="0.75">Standard (fast)</option><option value="1" selected>High</option>
         <option value="1.5">Very High</option><option value="2">4K-like (large, may be slower)</option></select>
-      <label>Number of images</label><select id="imCount" class="pinput"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+      <label>Number of images</label><select id="imCount" class="pinput"><option>1</option><option>2</option><option>3</option></select>
       <label>Seed number</label><input id="imSeed" class="pinput" type="number" value="${Math.floor(Math.random()*999999)}">
       <label class="check"><input type="checkbox" id="imSeedLock"> Seed lock (reuse the same look)</label>
       <label>Reference strength: <span id="imRefStrVal">50</span>%</label>
@@ -1561,14 +1497,14 @@ pageImages=function(){
         <button class="pbtn primary big" id="imEditAI">🤖 AI Edit (new image)</button>
         <button class="pbtn big" id="imEditLocal">🛠 Local Edit (crop/blur/color/enhance)</button>
       </div>
-      <p class="note">Please note: AI Edit creates a new image from your prompt (the face is not guaranteed to stay 100% identical). Crop, background blur, color, lighting, enhancement, expansion, and upscaling are applied to your actual photo with Local Edit.</p>
+      <p class="note">AI Edit edits your uploaded photo itself, keeping the same person and face. If it fails, a clear error is shown and no unrelated image is given. Crop, background blur, color, lighting, enhancement, expansion, and upscaling are applied to your actual photo with Local Edit.</p>
       <p class="note" id="imEditStatus"></p>
     </section>
     <section data-sec="history" class="hidden">
       <input id="imHistSearch" class="pinput" placeholder="🔍 History search (prompt)...">
       <div class="row wrap">
         <select id="imHistDate" class="pinput grow"><option value="">All dates</option><option value="today">Today</option><option value="week">This week</option></select>
-        <select id="imHistModel" class="pinput grow"><option value="">All models</option><option value="flux">Flux</option><option value="turbo">Turbo</option></select>
+        <select id="imHistModel" class="pinput grow"><option value="">All models</option><option value="MUZAMMIL AI">MUZAMMIL AI</option><option value="local-edit">Local Edit</option></select>
       </div>
     </section>
     <section data-sec="mine" class="hidden">
@@ -1588,7 +1524,7 @@ pageImages=function(){
         <button class="pbtn" id="imRefLib">📚 From Library</button>
       </div>
       <div id="imRefList" class="plist"></div>
-      <p class="note">Choose a type for each reference: Face, Style, or Composition. These instructions are included in the prompt when generating. Please note: Our image service does not read your photo pixel by pixel, so its influence works through the prompt.</p>
+      <p class="note">Choose a type for each reference: Face, Style, or Composition. These instructions are included in the prompt when generating. Your first reference photo is sent for a real edit of that same photo — an unrelated image is never substituted.</p>
     </section>
 
     <section data-sec="explore" class="hidden">
@@ -1655,14 +1591,14 @@ pageImages=function(){
     cats.forEach(c=>{const b=document.createElement('button');b.className='pbtn small'+(c===exploreCat?' primary':'');b.textContent=c;b.onclick=()=>{exploreCat=c;renderExplore();};cw.appendChild(b);});
     const g=$i('imExploreGrid'); g.innerHTML='';
     EXPLORE.filter(e=>exploreCat==='Sab'||e[0]===exploreCat).forEach((e,idx)=>{
-      const seed=1000+idx*17+e[0].length;
+      const hue=(idx*47+e[0].length*13)%360;
       const d=document.createElement('figure');d.className='explore-item';
-      d.innerHTML='<img loading="lazy" alt="" src="https://image.pollinations.ai/prompt/'+encodeURIComponent(e[1])+'?width=400&height=400&seed='+seed+'&nologo=true&model=turbo"><figcaption>'+esc(e[0])+' — '+esc(e[1].slice(0,50))+'…</figcaption>';
+      d.innerHTML='<div class="explore-thumb" style="background:linear-gradient(135deg,hsl('+hue+',65%,32%),hsl('+((hue+70)%360)+',70%,18%))"><span>'+esc(e[1])+'</span></div><figcaption>'+esc(e[0])+' — '+esc(e[1].slice(0,50))+'…</figcaption>';
       d.onclick=()=>{showTab('create');$i('imPrompt').value=e[1];$i('imStyle').value=e[2];$i('imPrompt').focus();};
       g.appendChild(d);
     });
   }
-  renderExplore();
+  renderExplore(); dailyNote();
   const qu=$i('imQuickUpload'); if(qu)qu.onclick=()=>{showTab('edit');$i('imEditFile').click();};
   $i('imRefStr').oninput=()=>$i('imRefStrVal').textContent=$i('imRefStr').value;
   $i('imStyleStr').oninput=()=>$i('imStyleStrVal').textContent=$i('imStyleStr').value;
@@ -1720,25 +1656,23 @@ pageImages=function(){
     }
     return full;
   }
-  function imageUrl(full,seed){
-    const [w,h]=$i('imRatio').value.split('x').map(Number);
-    const scale=Number($i('imQuality').value)||1;
-    const W=Math.min(2048,Math.round(w*scale)),H=Math.min(2048,Math.round(h*scale));
-    return 'https://image.pollinations.ai/prompt/'+encodeURIComponent(full)+
-      '?width='+W+'&height='+H+'&seed='+seed+'&nologo=true&model='+$i('imModel').value;
-  }
-  async function fetchImage(url,signal){
+  async function apiImage(full,reference,signal){
     const ctrl=new AbortController();
-    const to=setTimeout(()=>ctrl.abort(new Error('timeout')),90000);
+    const to=setTimeout(()=>ctrl.abort(new Error('timeout')),115000);
     if(signal)signal.addEventListener('abort',()=>ctrl.abort(signal.reason),{once:true});
     try{
-      const r=await fetch(url,{signal:ctrl.signal});
-      if(!r.ok)throw new Error('Server error '+r.status+' '+r.statusText);
-      const blob=await r.blob();
-      if(!blob.type.startsWith('image/'))throw new Error('The response was not an image ('+blob.type+')');
-      return blob;
+      const refSmall=reference?await downscaleImage(reference,1024):'';
+      const r=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({prompt:full,reference:refSmall}),signal:ctrl.signal});
+      const data=await r.json().catch(()=>({}));
+      if(!r.ok||!data.image){
+        const e=new Error(data.error||'The image could not be created.');
+        e.quota=isQuotaErr(data,e.message);throw e;
+      }
+      return downscaleImage(data.image,1024);
     }finally{clearTimeout(to);}
   }
+  function dailyNote(){const n=$i('imDailyNote');if(n)n.textContent='Daily free limit: '+imgDailyRemaining()+' of 3 AI images/edits left today. / Aaj '+imgDailyRemaining()+' tasveerein/edit baqi hain.';}
   function setBusyUI(busy,msg){
     $i('imGen').classList.toggle('hidden',busy);
     $i('imCancel').classList.toggle('hidden',!busy);
@@ -1779,7 +1713,7 @@ pageImages=function(){
     mk('✏️ Edit',()=>{showTab('edit');editOriginal=it.url;$i('imEditPrompt').value=it.prompt;
       $i('imEditStatus').textContent='This image is ready to edit. Choose an option, then tap AI Edit or Local Edit.';});
     mk('↻ Regenerate',()=>generate(it.prompt));
-    mk('🔀 Variations',()=>{showTab('variations');$i('imPrompt').value=it.prompt;$i('imCount').value='4';generate(it.prompt);});
+    mk('🔀 Variations',()=>{showTab('variations');$i('imPrompt').value=it.prompt;$i('imCount').value='3';if(it.url&&it.url.startsWith('data:image/')){refs=[{id:uid(),name:'variation source',dataUrl:it.url,type:'Face Reference'}];store.set('muz_refs',refs);renderRefs();}generate(it.prompt);});
     mk(it.fav?'⭐ Favorite':'☆ Favorite',()=>{markItem(it.id,{fav:!it.fav});renderActions();renderList();});
     mk('⛶ Full Screen',()=>{const img=$i('imResult').querySelector('img');
       if(img&&img.requestFullscreen)img.requestFullscreen().catch(()=>window.openZoom(it.url));else window.openZoom(it.url);});
@@ -1789,45 +1723,52 @@ pageImages=function(){
   async function generate(basePrompt){
     const p=(basePrompt||$i('imPrompt').value).trim();
     if(!p){toast('Please describe the image first.');return;}
-    const count=Number($i('imCount').value)||1;
+    const count=Math.min(3,Number($i('imCount').value)||1);
+    const remaining=imgDailyRemaining();
+    if(remaining<1){$i('imStatus').textContent='❌ '+imgLimitMsg(false);toast(imgLimitMsg(false));dailyNote();return;}
+    if(count>remaining){$i('imStatus').textContent='❌ Only '+remaining+' of today\'s 3 free images/edits are left. Choose '+remaining+' or fewer. / Aaj sirf '+remaining+' baqi hain.';toast('Only '+remaining+' left today (daily limit 3).');dailyNote();return;}
     const seedBase=$i('imSeedLock').checked?(Number($i('imSeed').value)||1):Math.floor(Math.random()*999999);
     if(!$i('imSeedLock').checked)$i('imSeed').value=seedBase;
-    const full=buildPrompt(p);
+    const ratioTxt={'1024x1024':'square 1:1','1280x720':'wide 16:9','720x1280':'portrait 9:16','1024x768':'4:3','768x1024':'portrait 3:4'}[$i('imRatio').value]||'';
+    const full=buildPrompt(p)+(ratioTxt?', '+ratioTxt+' aspect ratio':'');
+    /* Reference photo hai to sirf usi photo ka asal edit — ajnabi tasveer kabhi nahi */
+    const reference=refs.length?refs[0].dataUrl:'';
     aborter=new AbortController();
-    setBusyUI(true,'⏳ Creating your image...');
+    setBusyUI(true,reference?'⏳ Editing your reference photo...':'⏳ Creating your image...');
     $i('imGrid').innerHTML='';
     let done=0;
     try{
       for(let n=0;n<count;n++){
-        const seed=seedBase+n,url=imageUrl(full,seed);
-        const blob=await fetchImage(url,aborter.signal);
-        const item={id:uid(),url,prompt:p,model:$i('imModel').value,date:Date.now(),fav:false,
-          kind:mode==='variations'?'variation':'generated',
+        const seed=seedBase+n;
+        const url=await apiImage(full+(count>1?', version '+(n+1):''),reference,aborter.signal);
+        imgDailyAdd(1);dailyNote();
+        const item={id:uid(),url,prompt:p,model:'MUZAMMIL AI',date:Date.now(),fav:false,
+          kind:reference?'edited':(mode==='variations'?'variation':'generated'),
           settings:{style:$i('imStyle').value,ratio:$i('imRatio').value,quality:$i('imQuality').value,seed,negative:$i('imNeg').value,refStrength:$i('imRefStr').value,styleStrength:$i('imStyleStr').value},
           reference:refs.map(r=>r.name+' ('+r.type+')').join(', ')};
         recordImage(item);done++;if(window.__muzTrack)window.__muzTrack('image',p.length);
-        const objUrl=URL.createObjectURL(blob);
-        if(count===1)showResult(item,objUrl);
+        if(count===1)showResult(item,url);
         else{
           const fig=document.createElement('figure');
-          const im=document.createElement('img');im.src=objUrl;im.alt=p;
-          im.onclick=()=>showResult(item,objUrl);
+          const im=document.createElement('img');im.src=url;im.alt=p;
+          im.onclick=()=>showResult(item,url);
           const cap=document.createElement('figcaption');cap.textContent='Variation '+(n+1)+' — click to view larger';
           fig.appendChild(im);fig.appendChild(cap);$i('imGrid').appendChild(fig);
-          if(n===0)showResult(item,objUrl);
+          if(n===0)showResult(item,url);
         }
       }
-      setBusyUI(false,'✅ '+done+' image(s) ready.');
+      setBusyUI(false,'✅ '+done+' image(s) ready. '+imgDailyRemaining()+' left today.');
     }catch(e){
       const cancelled=aborter&&aborter.signal.aborted;
       setBusyUI(false,'');
       $i('imStatus').innerHTML='';
       const span=document.createElement('span');
       span.textContent=cancelled?'⏹ Generation cancelled.':
-        '❌ The image could not be created. Wajah: '+(e.name==='AbortError'?'it took longer than 90 seconds (timeout)':e.message)+'. Please check your connection.';
+        (e.quota?'❌ '+imgQuotaMsg(false):
+        '❌ '+(reference?'Your photo could not be edited. No unrelated image has been substituted. / Tumhari photo edit nahi ho saki, koi dusri tasveer nahi di gayi. ':'The image could not be created. No substitute image has been given. / Tasveer nahi bani, koi dusri tasveer nahi di gayi. ')+(e.name==='AbortError'?'It took too long (timeout).':e.message));
       $i('imStatus').appendChild(span);
-      if(!cancelled)p3btn($i('imStatus'),'↻ Retry',()=>generate(p));
-    }finally{aborter=null;}
+      if(!cancelled&&!e.quota)p3btn($i('imStatus'),'↻ Retry',()=>generate(p));
+    }finally{aborter=null;dailyNote();}
   }
   $i('imGen').onclick=()=>generate();
   $i('imCancel').onclick=()=>{if(aborter)aborter.abort();};
@@ -1859,6 +1800,7 @@ pageImages=function(){
   }
   $i('imEditAI').onclick=async()=>{
     if(!editOriginal){toast('Upload a photo first, or tap Edit on an image in History.');return;}
+    if(imgDailyRemaining()<1){$i('imEditStatus').textContent='❌ '+imgLimitMsg(false);toast(imgLimitMsg(false));return;}
     const opt=$i('imEditOpt').value,extra=$i('imEditPrompt').value.trim();
     const p=opt+(extra?': '+extra:'');
     $i('imEditStatus').textContent='⏳ Editing your original photo — your face will stay the same...';
@@ -1866,14 +1808,15 @@ pageImages=function(){
       const refSmall=await downscaleImage(editOriginal,1024);
       const res=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p,reference:refSmall})});
       const data=await res.json().catch(()=>({}));
-      if(!res.ok||!data.image) throw new Error(data.error||'The edit failed.');
+      if(!res.ok||!data.image){const e=new Error(data.error||'The edit failed.');e.quota=isQuotaErr(data,e.message);throw e;}
+      imgDailyAdd(1);dailyNote();
       const small=await downscaleImage(data.image,1024);
-      const item={id:uid(),url:small,prompt:p,model:data.model||'MUZAMMIL AI',date:Date.now(),kind:'edited',settings:{edit:opt},reference:'uploaded photo'};
+      const item={id:uid(),url:small,prompt:p,model:'MUZAMMIL AI',date:Date.now(),kind:'edited',settings:{edit:opt},reference:'uploaded photo'};
       const list=images();list.unshift(item);saveImages(list);current=item;
       showResult(item);showCompare(editOriginal,small);renderList();
       $i('imEditStatus').textContent='✅ Edit ready — this is your original photo with only the requested change. Compare before and after below.';
     }catch(e){
-      $i('imEditStatus').textContent='❌ '+e.message+' No unrelated image was substituted.';
+      $i('imEditStatus').textContent=e.quota?'❌ '+imgQuotaMsg(false):'❌ '+e.message+' No unrelated image was substituted. / Koi dusri tasveer nahi di gayi.';
     }
   };
   $i('imEditLocal').onclick=()=>{
@@ -1939,7 +1882,7 @@ pageImages=function(){
       p3btn(row,'↻ Regenerate',()=>{showTab('create');$i('imPrompt').value=i.prompt;generate(i.prompt);});
       p3btn(row,'✏️ Edit',()=>{showTab('edit');editOriginal=i.url;$i('imEditPrompt').value=i.prompt;
         $i('imResult').innerHTML='<img src="'+i.url+'" alt="Original">';});
-      p3btn(row,'🔀 Variation',()=>{showTab('variations');$i('imPrompt').value=i.prompt;$i('imCount').value='4';generate(i.prompt);});
+      p3btn(row,'🔀 Variation',()=>{showTab('variations');$i('imPrompt').value=i.prompt;$i('imCount').value='3';if(i.url&&i.url.startsWith('data:image/')){refs=[{id:uid(),name:'variation source',dataUrl:i.url,type:'Face Reference'}];store.set('muz_refs',refs);renderRefs();}generate(i.prompt);});
       p3btn(row,'🗑',async()=>{if(await askConfirm('Delete this image?')){saveImages(images().filter(x=>x.id!==i.id));renderList();}});
       box.appendChild(fig);
     });
