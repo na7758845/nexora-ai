@@ -386,3 +386,6 @@ body.light .img-actions button{background:#f0f0f0;color:#111;border-color:#ccc}
 
 .avatar-img{object-fit:cover;border-radius:50%}
 body.thinking .top-title small::after{content:" — thinking..."}
+
+#floatAvatar{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:64px;height:64px;border-radius:50%;object-fit:cover;z-index:80;box-shadow:0 6px 24px rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.25);pointer-events:none}
+body.thinking #floatAvatar{animation:avatarWork .7s ease-in-out infinite}
