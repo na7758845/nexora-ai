@@ -138,7 +138,7 @@ document.addEventListener('click', async (e) => {
   if (!b) return;
   const code = b.closest('.code-wrap').querySelector('code').innerText;
   try { await navigator.clipboard.writeText(code); b.textContent = 'Copied ✓'; }
-  catch { b.textContent = 'Copy nahi hua'; }
+  catch { b.textContent = 'Copy failed'; }
   setTimeout(() => b.textContent = 'Copy', 1400);
 });
 
@@ -153,19 +153,19 @@ function messageEl(role, content, idx, msg) {
   const col = document.createElement('div');
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
-  bubble.innerHTML = content ? renderMarkdown(content) : '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">Soch raha hai...</span>';
+  bubble.innerHTML = content ? renderMarkdown(content) : '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">Thinking...</span>';
   if (msg && msg.image) {
-    const im = document.createElement('img'); im.src = msg.image; im.alt = 'Tasveer'; im.className = 'chat-img';
+    const im = document.createElement('img'); im.src = msg.image; im.alt = 'Image'; im.className = 'chat-img';
     im.onclick = () => { const z=$('zoomImg'); if(z){z.src=msg.image; $('zoomModal').classList.remove('hidden');} };
     bubble.appendChild(im);
     if (role === 'assistant') {
       const row = document.createElement('div'); row.className = 'img-actions';
       const mkB = (label, fn) => { const b=document.createElement('button'); b.type='button'; b.textContent=label; b.onclick=()=>fn(b); row.appendChild(b); };
       mkB('⬇ Download', () => { const a=document.createElement('a'); a.href=msg.image; a.download='muzammil-ai-image.jpg'; a.click(); });
-      mkB('💾 Library', (b) => { if(window.addToLibrary) window.addToLibrary({name:'Chat tasveer '+(msg.prompt||'').slice(0,40),type:'image',dataUrl:msg.image,url:msg.image}); b.textContent='💾 Save ho gayi ✓'; });
-      mkB('✏️ Edit', () => { attachedImage = msg.image; els.preview.innerHTML='<img alt="Photo" src="'+msg.image+'">'; els.preview.classList.remove('hidden'); els.input.placeholder='Batao kya change karun? Misal: background beach kar do'; els.input.focus(); });
-      mkB('🔀 Dusri Version', () => { attachedImage = msg.image; els.input.value='Is tasveer ki dusri version banao, thoda alag andaz mein'; sendMessage(); });
-      mkB('↻ Regenerate', () => { els.input.value='Tasveer banao: '+(msg.prompt||''); sendMessage(); });
+      mkB('💾 Library', (b) => { if(window.addToLibrary) window.addToLibrary({name:'Chat image '+(msg.prompt||'').slice(0,40),type:'image',dataUrl:msg.image,url:msg.image}); b.textContent='💾 Saved ✓'; });
+      mkB('✏️ Edit', () => { attachedImage = msg.image; els.preview.innerHTML='<img alt="Photo" src="'+msg.image+'">'; els.preview.classList.remove('hidden'); els.input.placeholder='Tell me what to change. Example: change the background to a beach'; els.input.focus(); });
+      mkB('🔀 Another Version', () => { attachedImage = msg.image; els.input.value='Create another version of this image in a slightly different style'; sendMessage(); });
+      mkB('↻ Regenerate', () => { els.input.value='Create an image: '+(msg.prompt||''); sendMessage(); });
       mkB('⛶ Full Screen', () => { const z=$('zoomImg'); if(z){z.src=msg.image; $('zoomModal').classList.remove('hidden');} });
       bubble.appendChild(row);
     }
@@ -175,7 +175,7 @@ function messageEl(role, content, idx, msg) {
     const actions = document.createElement('div');
     actions.className = 'msg-actions';
     const mk = (label, fn) => { const b=document.createElement('button'); b.type='button'; b.textContent=label; b.addEventListener('click',()=>fn(b)); actions.appendChild(b); return b; };
-    mk('Copy', async (b)=>{ try{await navigator.clipboard.writeText(content);b.textContent='Copied';}catch{b.textContent='Copy nahi hua';} setTimeout(()=>b.textContent='Copy',1400); });
+    mk('Copy', async (b)=>{ try{await navigator.clipboard.writeText(content);b.textContent='Copied';}catch{b.textContent='Copy failed';} setTimeout(()=>b.textContent='Copy',1400); });
     if (role==='assistant') {
       mk('👍 Like', (b)=>{ const c=activeChat(); if(c&&c.messages[idx]){c.messages[idx].feedback='like';saveChats();b.textContent='👍 Liked';} });
       mk('👎 Dislike', (b)=>{ const c=activeChat(); if(c&&c.messages[idx]){c.messages[idx].feedback='dislike';saveChats();b.textContent='👎 Disliked';} });
@@ -202,7 +202,7 @@ function renderHistory() {
   els.history.innerHTML = '';
   const visible = chats.filter((c) => !c.temp && !c.archived && (!q || c.title.toLowerCase().includes(q))).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
   if (!visible.length) {
-    els.history.innerHTML = '<div class="history-empty">Abhi koi chat nahi hai.<br>Neeche sawal likh kar pehli chat shuru karein.</div>';
+    els.history.innerHTML = '<div class="history-empty">No chats yet.<br>Type a message below to start your first chat.</div>';
     return;
   }
   for (const chat of visible) {
@@ -245,14 +245,14 @@ $('topNewBtn').addEventListener('click', newChat);
 
 $('clearBtn').addEventListener('click', () => {
   if (!chats.length) return;
-  if (!confirm('Saari chats delete kar dein? Ye wapas nahi aayengi.')) return;
+  if (!confirm('Delete all chats? This cannot be undone.')) return;
   chats = []; activeId = null;
   saveChats(); renderHistory(); renderMessages();
 });
 
 $('exportBtn').addEventListener('click', () => {
   const chat = activeChat();
-  if (!chat || !chat.messages.length) { alert('Pehle koi chat kholein, phir Export karein.'); return; }
+  if (!chat || !chat.messages.length) { alert('Open a chat first, then export it.'); return; }
   const text = 'MUZAMMIL AI Chat\n==============\n\n' +
     chat.messages.map((m) => (m.role === 'user' ? 'You: ' : 'MUZAMMIL AI: ') + m.content).join('\n\n');
   const a = document.createElement('a');
@@ -316,18 +316,18 @@ function buildPayload(chat){
     if(st.language) ins.push('Preferred language: '+st.language);
     if(st.personality) ins.push('Personality/style: '+st.personality);
     const asst=JSON.parse(localStorage.getItem('muz_assistants')||'[]').find(a=>a.id===localStorage.getItem('muz_active_assistant'));
-    if(asst) ins.push('Tum '+asst.name+' ho. '+(asst.description||'')+' '+(asst.instructions||'')+' Style: '+(asst.style||'')+' Language: '+(asst.language||''));
+    if(asst) ins.push('You are '+asst.name+'. '+(asst.description||'')+' '+(asst.instructions||'')+' Style: '+(asst.style||'')+' Language: '+(asst.language||''));
     const proj=JSON.parse(localStorage.getItem('muz_projects')||'[]').find(p=>p.id===chat.projectId);
     if(proj) ins.push('Project: '+proj.name+'. '+(proj.instructions||''));
   }catch{}
   const modelEl=document.getElementById('modelSelect');
   const mode=modelEl?modelEl.value:'fast';
-  if(mode==='advanced') ins.push('Advanced mode: tafseeli, high-quality jawab do.');
-  if(mode==='reasoning') ins.push('Reasoning mode: step by step soch kar, phir saaf final jawab do.');
-  if(mode==='fast') ins.push('Fast mode: mukhtasar aur tez jawab do.');
-  if(promptMode==='web') ins.push('Web search mode note: tumhare paas live web access nahi hai. Apni maloomat se jawab do, tareekh wali maloomat par wazeh kaho ke live check zaroori hai, aur sources ke naam/websites tajweez karo. Jaali citations mat banao.');
-  if(promptMode==='deep') ins.push('Deep research mode: maslay ko hisson mein toro, mukhtalif pehlu, saboot, khulasa aur report style mein jawab do. Live web access nahi hai, jaali sources mat banao.');
-  if(ins.length) msgs.unshift({role:'user',content:'[System instructions — in par amal karo, inka zikr mat karo] '+ins.join(' ')});
+  if(mode==='advanced') ins.push('Advanced mode: give a detailed, high-quality answer.');
+  if(mode==='reasoning') ins.push('Reasoning mode: think step by step, then give a clear final answer.');
+  if(mode==='fast') ins.push('Fast mode: give a brief, quick answer.');
+  if(promptMode==='web') ins.push('Web search mode note: you do not have live web access. Answer from your knowledge, clearly flag date-sensitive information as needing a live check, and suggest source names or websites. Never invent citations.');
+  if(promptMode==='deep') ins.push('Deep research mode: break the topic into parts and answer in report style with different angles, evidence, and a summary. You do not have live web access; never invent sources.');
+  if(ins.length) msgs.unshift({role:'user',content:'[System instructions — follow these without mentioning them] '+ins.join(' ')});
   return msgs;
 }
 
@@ -369,8 +369,9 @@ function saveImageHistory(url, prompt, model) {
   if (window.__muzTrack) window.__muzTrack('image', 0);
 }
 async function generateChatImage(prompt, reference, bubble) {
+  const urduReply=/[\u0600-\u06FF]|\b(tasveer|banao|bana do|kar do|karo|chahiye|badal|behtar|kapde|roshni)\b/i.test(prompt);
   bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">' +
-    (reference ? 'Tumhari photo edit ho rahi hai, chehra wahi rahega...' : 'Tasveer ban rahi hai...') + '</span>';
+    (reference ? 'Editing your photo — your face will stay the same...' : 'Creating your image...') + '</span>';
   scrollBottom();
   let data = null, errMsg = '';
   try {
@@ -379,38 +380,38 @@ async function generateChatImage(prompt, reference, bubble) {
       body: JSON.stringify({ prompt, reference: reference || '' }),
     });
     data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.image) errMsg = data.error || 'Tasveer nahi bani.';
-  } catch { errMsg = 'Image service se rabta nahi hua.'; }
+    if (!res.ok || !data.image) errMsg = data.error || 'The image could not be created.';
+  } catch { errMsg = 'Could not reach the image service.'; }
   if (data && data.image) {
     const small = await downscaleImage(data.image, 1024);
     saveImageHistory(small, prompt, data.model);
-    return { content: (reference ? 'Ho gaya bhai, tumhari photo edit kar di hai. Aur change chahiye to bol do.' : 'Ye lo bhai, tasveer tayyar hai. Change chahiye to bol do, misal: "background change kar do".'), image: small, prompt };
+    return { content: urduReply ? (reference ? 'Ho gaya bhai, tumhari photo edit kar di hai. Aur change chahiye to bol do.' : 'Ye lo bhai, tasveer tayyar hai. Change chahiye to bol do, misal: "background change kar do".') : (reference ? 'Done — your photo has been edited. Tell me if you would like another change.' : 'Here is your image. Tell me if you would like a change, for example: "change the background".'), image: small, prompt };
   }
   if (reference) {
     /* Asal photo edit fail ho to dusri ajnabi tasveer kabhi nahi deni */
-    return { content: 'Maafi bhai, tumhari photo edit nahi ho saki: ' + errMsg + ' Main koi dusri ajnabi tasveer nahi dunga. Dobara koshish karo.', prompt };
+    return { content: urduReply ? 'Maafi bhai, tumhari photo edit nahi ho saki: ' + errMsg + ' Main koi dusri ajnabi tasveer nahi dunga. Dobara koshish karo.' : 'Sorry, your photo could not be edited: ' + errMsg + ' No unrelated image has been substituted. Please try again.', prompt };
   }
   /* Text-to-image fallback: Pollinations */
   try {
-    bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">Tasveer ban rahi hai (dusri service se)...</span>';
+    bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">Creating your image (using the backup service)...</span>';
     const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=1024&height=1024&seed=' + Math.floor(Math.random() * 999999) + '&nologo=true&model=flux';
     const r = await fetch(url);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const blob = await r.blob();
-    if (!blob.type.startsWith('image/')) throw new Error('image nahi aayi');
+    if (!blob.type.startsWith('image/')) throw new Error('No image was returned');
     const dataUrl = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsDataURL(blob); });
     const small = await downscaleImage(dataUrl, 1024);
     saveImageHistory(small, prompt, 'flux (Pollinations)');
-    return { content: 'Ye lo bhai, tasveer tayyar hai. Change chahiye to bol do.', image: small, prompt };
+    return { content: urduReply ? 'Ye lo bhai, tasveer tayyar hai. Change chahiye to bol do.' : 'Here is your image. Tell me if you would like a change.', image: small, prompt };
   } catch {
-    return { content: 'Maafi bhai, tasveer nahi bani: ' + errMsg + ' Dobara koshish karo.', prompt };
+    return { content: urduReply ? 'Maafi bhai, tasveer nahi bani: ' + errMsg + ' Dobara koshish karo.' : 'Sorry, the image could not be created: ' + errMsg + ' Please try again.', prompt };
   }
 }
 
 async function sendMessage() {
-  const text = els.input.value.trim() || (attachedImage ? 'Is tasveer ko dekho aur batao is mein kya hai.' : '');
+  const text = els.input.value.trim() || (attachedImage ? 'Look at this image and tell me what is in it.' : '');
   if (!text || aborter) return;
-  if (localStorage.getItem('muz_suspended')==='1') { alert('Ye account is browser mein owner ne suspend kiya hai. Chat band hai.'); return; }
+  if (localStorage.getItem('muz_suspended')==='1') { alert('This account has been suspended by the owner in this browser. Chat is disabled.'); return; }
   if (window.__muzTrack) window.__muzTrack('chat', text.length);
   const img = attachedImage; attachedImage = ''; if (els.preview) { els.preview.innerHTML=''; els.preview.classList.add('hidden'); }
   els.input.value = '';
@@ -437,7 +438,7 @@ async function sendMessage() {
       const out = await generateChatImage(text, refSmall, bubble);
       chat.messages.push({ role: 'assistant', content: out.content, image: out.image || '', prompt: out.prompt || text });
     } catch (e) {
-      chat.messages.push({ role: 'assistant', content: 'Maafi bhai, tasveer mein masla aa gaya. Dobara koshish karo.' });
+      chat.messages.push({ role: 'assistant', content: /[\u0600-\u06FF]|\b(tasveer|banao|kar do|karo)\b/i.test(text) ? 'Maafi bhai, tasveer mein masla aa gaya. Dobara koshish karo.' : 'Sorry, something went wrong while creating the image. Please try again.' });
     }
     setBusy(false); saveChats(); renderMessages(); els.input.focus();
     return;
@@ -455,10 +456,10 @@ async function sendMessage() {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || 'Server se jawab nahi aaya.');
+      throw new Error(data.error || 'No response from the server.');
     }
     spokenUpTo = 0;
-    if (voiceMode) { const s = $('callStatus'); if (s) s.textContent = 'Soch raha hoon...'; }
+    if (voiceMode) { const s = $('callStatus'); if (s) s.textContent = 'Thinking...'; }
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -491,12 +492,12 @@ async function sendMessage() {
         }
       }
     }
-    if (!reply.trim()) reply = 'Jawab khaali aaya. Dobara koshish karein.';
+    if (!reply.trim()) reply = 'The response was empty. Please try again.';
   } catch (err) {
     if (err.name === 'AbortError') {
-      reply = reply.trim() ? reply + '\n\n*(Rok diya gaya)*' : '*(Rok diya gaya)*';
+      reply = reply.trim() ? reply + '\n\n*(Stopped)*' : '*(Stopped)*';
     } else {
-      reply = 'Maafi, masla aa gaya: ' + err.message;
+      reply = 'Sorry, something went wrong: ' + err.message;
     }
   } finally {
     aborter = null;
@@ -522,11 +523,11 @@ fetch('/api/health')
       els.statusText.textContent = 'Live — ' + data.model;
       els.modeLabel.textContent = 'AI Assistant · Live';
     } else {
-      els.statusText.textContent = 'Demo Mode (API key nahi lagi)';
+      els.statusText.textContent = 'Demo Mode (no API key configured)';
       els.modeLabel.textContent = 'AI Assistant · Demo Mode';
     }
   })
-  .catch(() => { els.statusText.textContent = 'Server se rabta nahi'; });
+  .catch(() => { els.statusText.textContent = 'Cannot reach the server'; });
 
 renderHistory();
 renderMessages();
@@ -537,7 +538,7 @@ els.input.focus();
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!els.mic) return;
   function setStatus(t){ const s=$('callStatus'); if(s&&voiceMode)s.textContent=t; els.input.placeholder=t; }
-  if (!SR) { els.mic.addEventListener('click',()=>{setStatus('Voice ke liye Chrome ya Edge kholo.');alert('Voice ke liye Chrome ya Edge browser mein link kholo.');}); return; }
+  if (!SR) { els.mic.addEventListener('click',()=>{setStatus('Open this in Chrome or Edge to use voice.');alert('Open this link in Chrome or Edge to use voice.');}); return; }
   const rec = new SR();
   rec.lang = localStorage.getItem('voice_lang') || 'ur-PK';
   rec.interimResults = true;
@@ -545,16 +546,16 @@ els.input.focus();
   rec.onresult=(e)=>{let text='';let final=false;for(const r of e.results){text+=r[0].transcript;if(r.isFinal)final=true;}els.input.value=text;els.input.dispatchEvent(new Event('input'));if(final&&voiceMode){try{rec.stop();}catch{}}};
   rec.onend=()=>{listening=false;els.mic.classList.remove('listening');if(voiceMode&&els.input.value.trim())sendMessage();};
   rec.onerror=(e)=>{listening=false;els.mic.classList.remove('listening');
-    if(e.error==='not-allowed'||e.error==='service-not-allowed'){setStatus('Mic ki ijazat nahi mili. Allow dabao.');}
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){setStatus('Microphone permission denied. Please tap Allow.');}
     else if(e.error==='language-not-supported'){rec.lang='en-US';localStorage.setItem('voice_lang','en-US');try{rec.start();listening=true;els.mic.classList.add('listening');}catch{}}
-    else if(e.error==='no-speech'){setStatus('Awaz nahi aayi, dobara bolo.');}
-    else setStatus('Voice masla: '+e.error);};
+    else if(e.error==='no-speech'){setStatus('No speech detected. Please try again.');}
+    else setStatus('Voice error: '+e.error);};
   window.__stopRec=()=>{try{rec.abort();}catch{}listening=false;els.mic.classList.remove('listening');};
   els.mic.addEventListener('click',async()=>{
     if(listening){rec.stop();return;}
-    try{ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());} }catch{setStatus('Mic ki ijazat nahi mili. Allow dabao.');alert('Mic ki ijazat nahi mili. Browser mein Allow dabao.');return;}
+    try{ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());} }catch{setStatus('Microphone permission denied. Please tap Allow.');alert('Microphone permission denied. Please tap Allow in your browser.');return;}
     rec.lang=localStorage.getItem('voice_lang')||'ur-PK';
-    try{rec.start();listening=true;els.mic.classList.add('listening');setStatus('Sun raha hoon, bolo...');if(window.__muzTrack)window.__muzTrack('voice',0);}catch{}
+    try{rec.start();listening=true;els.mic.classList.add('listening');setStatus('Listening, please speak...');if(window.__muzTrack)window.__muzTrack('voice',0);}catch{}
   });
 })();
 
@@ -570,7 +571,7 @@ if (els.plus && els.file) {
     else if (k === 'documents') $('docInput').click();
     else if (k === 'create-image') document.querySelector('[data-page=images]').click();
     else if (k === 'library') openLibraryPicker();
-    else if (k === 'reference') { $('photoInput').click(); els.input.placeholder='Photo lag gayi — batao kya edit karun? Misal: background change kar do'; }
+    else if (k === 'reference') { $('photoInput').click(); els.input.placeholder='Photo attached — tell me what to edit. Example: change the background'; }
     else if (k === 'drawing') openDrawing();
   }));
   ['photoInput','cameraInput','docInput'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', () => { if (el.files && el.files[0]) handleAttachFile(el.files[0]); }); });
@@ -579,13 +580,13 @@ if (els.plus && els.file) {
     const items = lib.filter(i => (i.type === 'image' && (i.url || i.dataUrl)) || i.content);
     $('libraryPicker').classList.remove('hidden');
     const list = $('libPickerList');
-    list.innerHTML = items.length ? '' : '<p class="note">Library khaali hai. Pehle Library ya Images Studio se kuch save karo.</p>';
+    list.innerHTML = items.length ? '' : '<p class="note">Your Library is empty. Save something from the Library or Images Studio first.</p>';
     items.forEach(i => {
       const d = document.createElement('div'); d.className = 'prow';
       d.innerHTML = (i.type === 'image' ? '<img class="thumb" src="' + (i.url || i.dataUrl) + '">' : '<span class="fileico">📄</span>') +
         '<div class="grow"><strong></strong><small>' + i.type + '</small></div>';
       d.querySelector('strong').textContent = i.name;
-      const b = document.createElement('button'); b.className = 'pbtn small'; b.textContent = 'Attach Karo';
+      const b = document.createElement('button'); b.className = 'pbtn small'; b.textContent = 'Attach';
       b.onclick = async () => {
         $('libraryPicker').classList.add('hidden');
         if (i.type === 'image') {
@@ -605,10 +606,10 @@ if (els.plus && els.file) {
     let m = $('drawModal');
     if (!m) {
       m = document.createElement('div'); m.id = 'drawModal'; m.className = 'modal hidden';
-      m.innerHTML = '<div class="modal-box"><div class="row"><h3 class="grow">✏️ Drawing banao</h3><button class="pbtn small" id="drawClose" type="button">✕</button></div>' +
+      m.innerHTML = '<div class="modal-box"><div class="row"><h3 class="grow">✏️ Create a Drawing</h3><button class="pbtn small" id="drawClose" type="button">✕</button></div>' +
         '<canvas id="drawCanvas" width="640" height="480" style="width:100%;background:#fff;border-radius:12px;touch-action:none"></canvas>' +
-        '<div class="row wrap"><button class="pbtn" id="drawClear" type="button">🧹 Saaf Karo</button>' +
-        '<button class="pbtn primary" id="drawAttach" type="button">📎 Chat Mein Lagao</button>' +
+        '<div class="row wrap"><button class="pbtn" id="drawClear" type="button">🧹 Clear</button>' +
+        '<button class="pbtn primary" id="drawAttach" type="button">📎 Attach to Chat</button>' +
         '<button class="pbtn" id="drawSave" type="button">💾 Library Save</button></div></div>';
       document.body.appendChild(m);
       const cv = m.querySelector('#drawCanvas'), ctx = cv.getContext('2d');
@@ -622,7 +623,7 @@ if (els.plus && els.file) {
       m.querySelector('#drawClose').onclick = () => m.classList.add('hidden');
       m.querySelector('#drawClear').onclick = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); };
       m.querySelector('#drawAttach').onclick = () => { attachedImage = cv.toDataURL('image/png'); els.preview.innerHTML = '<img alt="Drawing" src="' + attachedImage + '">'; els.preview.classList.remove('hidden'); m.classList.add('hidden'); els.input.focus(); };
-      m.querySelector('#drawSave').onclick = () => { if (window.addToLibrary) window.addToLibrary({ name: 'Drawing ' + new Date().toLocaleString(), type: 'image', dataUrl: cv.toDataURL('image/png') }); alert('Drawing Library mein save ho gayi.'); };
+      m.querySelector('#drawSave').onclick = () => { if (window.addToLibrary) window.addToLibrary({ name: 'Drawing ' + new Date().toLocaleString(), type: 'image', dataUrl: cv.toDataURL('image/png') }); alert('Drawing saved to your Library.'); };
     }
     m.classList.remove('hidden');
   }
@@ -639,7 +640,7 @@ if (els.plus && els.file) {
       f.text().then(t=>{ els.input.value = (els.input.value+'\n\n[File: '+f.name+']\n'+t.slice(0,6000)).trim(); autoGrow(); els.input.focus(); if(window.addToLibrary) window.addToLibrary({name:f.name,type:'document',content:t.slice(0,200000)}); });
     } else {
       const r = new FileReader();
-      r.onload = () => { if(window.addToLibrary) window.addToLibrary({name:f.name,type:f.type.includes('pdf')?'pdf':'document',dataUrl:String(r.result||'')}); els.input.value=(els.input.value+' [File attach: '+f.name+' — Library mein save ho gayi. PDF/Word ka text parhne ke liye uska text paste karo ya txt file bhejo.]').trim(); autoGrow(); els.input.focus(); };
+      r.onload = () => { if(window.addToLibrary) window.addToLibrary({name:f.name,type:f.type.includes('pdf')?'pdf':'document',dataUrl:String(r.result||'')}); els.input.value=(els.input.value+' [File attach: '+f.name+' — Saved to your Library. To analyze a PDF or Word file, paste its text or send a .txt file.]').trim(); autoGrow(); els.input.focus(); };
       r.readAsDataURL(f);
     }
   }
@@ -648,7 +649,7 @@ if (els.plus && els.file) {
 if (els.voice) els.voice.addEventListener('click', () => {
   voiceMode = true; callMuted = false;
   $('callScreen').hidden = false;
-  $('callStatus').textContent = 'Sun raha hoon, bolo...';
+  $('callStatus').textContent = 'Listening, please speak...';
   if (els.mic) els.mic.click();
 });
 $('callClose').addEventListener('click', () => {
@@ -663,7 +664,7 @@ $('callMute').addEventListener('click', (e) => {
   e.currentTarget.classList.toggle('muted', callMuted);
   e.currentTarget.innerHTML = callMuted ? '&#128263;' : '&#127908;';
   if (callMuted && window.__stopRec) window.__stopRec();
-  $('callStatus').textContent = callMuted ? 'Mic band hai' : 'Sun raha hoon, bolo...';
+  $('callStatus').textContent = callMuted ? 'Microphone muted' : 'Listening, please speak...';
   if (callMuted && window.speechSynthesis) speechSynthesis.cancel();
   if (!callMuted && voiceMode && els.mic) els.mic.click();
 });
@@ -688,17 +689,17 @@ $('zoomImg').addEventListener('click', (e) => e.currentTarget.classList.toggle('
 $('zoomModal').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add('hidden'); });
 /* Model menu */
 const MODEL_INFO = [
-  ['⚡ Fast Model','Tez, mukhtasar jawab. Rozana sawalon ke liye.','fast'],
-  ['🚀 Advanced Model','Tafseeli, high-quality jawab.','advanced'],
-  ['🧠 Reasoning Model','Step by step soch kar jawab — maths, planning, mushkil sawal.','reasoning'],
-  ['🖼️ Image Model','Tasveer banana — Images Studio khulega (Pollinations service).','image'],
-  ['🎙️ Voice Model','Awaz mein baat — Voice Mode khulega (browser ki awaz).','voice'],
-  ['🔎 Research Model','Report style tafseeli jawab — Deep Research mode.','research'],
+  ['⚡ Fast Model','Fast, concise answers for everyday questions.','fast'],
+  ['🚀 Advanced Model','Detailed, high-quality answers.','advanced'],
+  ['🧠 Reasoning Model','Step-by-step reasoning for math, planning, and complex questions.','reasoning'],
+  ['🖼️ Image Model','Create images — opens Images Studio (Pollinations service).','image'],
+  ['🎙️ Voice Model','Talk by voice — opens Voice Mode (browser voice).','voice'],
+  ['🔎 Research Model','Detailed, report-style answers — Deep Research mode.','research'],
 ];
 $('modelInfoBtn').addEventListener('click', () => {
   $('modelList').innerHTML = MODEL_INFO.map(m =>
     '<div class="prow"><div class="grow"><strong>' + m[0] + '</strong><small>' + m[1] + '</small></div>' +
-    '<button class="pbtn small" data-model="' + m[2] + '">Chuno</button></div>').join('');
+    '<button class="pbtn small" data-model="' + m[2] + '">Select</button></div>').join('');
   $('modelList').querySelectorAll('[data-model]').forEach(b => b.onclick = () => {
     $('modelModal').classList.add('hidden');
     $('modelSelect').value = b.dataset.model;
@@ -717,7 +718,7 @@ $('modelSelect').addEventListener('change', (e) => {
 /* ================= MUZAMMIL AI Platform pages ================= */
 (function platform(){
 const panel=$('pagePanel');
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{alert('Storage full hai. Library se kuch delete karo.')}}};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{alert('Storage is full. Delete something from your Library.')}}};
 const esc=escapeHtml;
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
 function openPage(name){ if(name==='home'){panel.classList.add('hidden');document.querySelector('.chat-wrap').classList.remove('hidden');document.querySelector('.composer-area').style.display='';document.querySelector('.chat-wrap').style.display='';closeSidebar();return;}
@@ -730,53 +731,53 @@ function head(t,s){return `<div class="page-head"><button class="pbtn" onclick="
 window.addToLibrary=function(item){const lib=store.get('muz_library',[]);lib.unshift({id:uid(),date:Date.now(),folder:'',fav:false,...item});store.set('muz_library',lib.slice(0,200));};
 
 /* chat toolbar */
-if($('tempChatBtn'))$('tempChatBtn').onclick=()=>{window.__tempNext=true;activeId=null;renderMessages();renderHistory();$('modeNote').textContent='Temporary Chat ON — ye chat save nahi hogi.';els.input.focus();};
-if($('webSearchBtn'))$('webSearchBtn').onclick=()=>{promptMode=promptMode==='web'?'':'web';$('modeNote').textContent=promptMode?'Web Search mode ON (live web nahi — AI apni maloomat + source tajweez dega)':'';els.input.focus();};
-if($('deepResearchBtn'))$('deepResearchBtn').onclick=()=>{promptMode=promptMode==='deep'?'':'deep';$('modeNote').textContent=promptMode?'Deep Research mode ON — report style jawab milega':'';els.input.focus();};
+if($('tempChatBtn'))$('tempChatBtn').onclick=()=>{window.__tempNext=true;activeId=null;renderMessages();renderHistory();$('modeNote').textContent='Temporary Chat is on — this chat will not be saved.';els.input.focus();};
+if($('webSearchBtn'))$('webSearchBtn').onclick=()=>{promptMode=promptMode==='web'?'':'web';$('modeNote').textContent=promptMode?'Web Search mode is on (no live web access — the AI will use its knowledge and suggest sources)':'';els.input.focus();};
+if($('deepResearchBtn'))$('deepResearchBtn').onclick=()=>{promptMode=promptMode==='deep'?'':'deep';$('modeNote').textContent=promptMode?'Deep Research mode is on — you will get a report-style answer':'';els.input.focus();};
 if($('shareChatBtn'))$('shareChatBtn').onclick=async()=>{const c=activeChat();const text=c?c.messages.map(m=>(m.role==='user'?'You: ':'MUZAMMIL AI: ')+m.content).join('\n\n'):location.href;
-  if(navigator.share)await navigator.share({title:'MUZAMMIL AI Chat',text}).catch(()=>{});else{await navigator.clipboard.writeText(text).catch(()=>{});alert('Chat copy ho gayi.');}};
+  if(navigator.share)await navigator.share({title:'MUZAMMIL AI Chat',text}).catch(()=>{});else{await navigator.clipboard.writeText(text).catch(()=>{});alert('Chat copied.');}};
 window.chatOptions=function(chat){
-  const choice=prompt('Chat: '+chat.title+'\n\nNumber likho:\n1 Rename\n2 '+(chat.pinned?'Unpin':'Pin')+'\n3 Archive\n4 Delete\n5 Project mein daalo\n6 Export');
+  const choice=prompt('Chat: '+chat.title+'\n\nEnter a number:\n1 Rename\n2 '+(chat.pinned?'Unpin':'Pin')+'\n3 Archive\n4 Delete\n5 Add to a project\n6 Export');
   if(!choice)return;
-  if(choice==='1'){const t=prompt('Naya naam:',chat.title);if(t&&t.trim())chat.title=t.trim();}
+  if(choice==='1'){const t=prompt('New name:',chat.title);if(t&&t.trim())chat.title=t.trim();}
   else if(choice==='2')chat.pinned=!chat.pinned;
   else if(choice==='3')chat.archived=true;
-  else if(choice==='4'){if(!confirm('Ye chat delete kar dein?'))return;chats=chats.filter(c=>c.id!==chat.id);if(activeId===chat.id)activeId=null;}
-  else if(choice==='5'){const ps=store.get('muz_projects',[]);if(!ps.length){alert('Pehle Projects page se project banao.');return;}
-    const n=prompt(ps.map((p,i)=>(i+1)+' '+p.name).join('\n'));const p=ps[Number(n)-1];if(p){chat.projectId=p.id;p.chats=[...new Set([...(p.chats||[]),chat.id])];store.set('muz_projects',ps);alert('Chat project mein chali gayi.');}}
+  else if(choice==='4'){if(!confirm('Delete this chat?'))return;chats=chats.filter(c=>c.id!==chat.id);if(activeId===chat.id)activeId=null;}
+  else if(choice==='5'){const ps=store.get('muz_projects',[]);if(!ps.length){alert('Create a project on the Projects page first.');return;}
+    const n=prompt(ps.map((p,i)=>(i+1)+' '+p.name).join('\n'));const p=ps[Number(n)-1];if(p){chat.projectId=p.id;p.chats=[...new Set([...(p.chats||[]),chat.id])];store.set('muz_projects',ps);alert('Chat added to the project.');}}
   else if(choice==='6'){download((chat.title||'chat')+'.txt',new Blob([chat.messages.map(m=>(m.role==='user'?'You: ':'MUZAMMIL AI: ')+m.content).join('\n\n')],{type:'text/plain'}));return;}
   else return;
   saveChats();renderHistory();renderMessages();
 };
-$('chatMenuBtn').onclick=()=>{const c=activeChat();if(c)window.chatOptions(c);else alert('Pehle koi chat kholo ya shuru karo.');};
+$('chatMenuBtn').onclick=()=>{const c=activeChat();if(c)window.chatOptions(c);else alert('Open or start a chat first.');};
 
 /* ---------- Images Studio ---------- */
 function pageImages(){
   const hist=store.get('muz_images',[]);
-  panel.innerHTML=head('🖼️ Images Studio','Tasveer banao, edit prompt do, download karo, Library mein save karo.')+`
+  panel.innerHTML=head('🖼️ Images Studio','Create images, edit them with a prompt, download, and save to your Library.')+`
   <div class="tabs" id="imgTabs">
     <button data-tab="create" class="active">✨ Create</button><button data-tab="edit">✏️ Edit</button>
     <button data-tab="variations">🔀 Variations</button><button data-tab="history">🕘 History</button>
     <button data-tab="mine">🖼️ My Images</button><button data-tab="reference">📌 Reference</button><button data-tab="explore">🌟 Explore</button>
   </div>`+`
   <div class="pgrid"><div class="pcard">
-    <label>Tasveer ki tafseel (prompt)</label><textarea id="imgPrompt" rows="3" placeholder="Misal: paharon mein sunset, ek chhota sa ghar"></textarea>
+    <label>Image description (prompt)</label><textarea id="imgPrompt" rows="3" placeholder="Example: sunset in the mountains, a small house"></textarea>
     <label>Style</label><select id="imgStyle"><option>Realistic Photography</option><option>3D Image</option><option>Anime</option><option>Cartoon</option><option>Logo Design</option><option>Poster Design</option><option>Social Media Graphic</option><option>YouTube Thumbnail</option><option>Profile Picture</option><option>Artistic Painting</option></select>
     <label>Size (Aspect Ratio)</label><select id="imgRatio"><option value="1024x1024">1:1 Square</option><option value="1280x720">16:9 Wide</option><option value="720x1280">9:16 Mobile</option><option value="1024x768">4:3</option></select>
     <label>Quality</label><select id="imgQuality"><option value="">Normal</option><option value=", ultra detailed, high quality">High Quality</option></select>
-    <label>Kitni tasveerein (Number)</label><select id="imgCount"><option>1</option><option>2</option><option>3</option><option>4</option></select>
-    <label>Resolution</label><select id="imgRes"><option value="1">Normal</option><option value="1.5">High (bara size)</option><option value="0.75">Small (tez)</option></select>
-    <label>Reference photo (edit/variation ke liye)</label><input type="file" id="imgRef" accept="image/*">
+    <label>Number of images</label><select id="imgCount"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+    <label>Resolution</label><select id="imgRes"><option value="1">Normal</option><option value="1.5">High (larger size)</option><option value="0.75">Small (fast)</option></select>
+    <label>Reference photo (for edits and variations)</label><input type="file" id="imgRef" accept="image/*">
     <div id="imgRefPrev"></div>
-    <label>Edit option</label><select id="imgEdit"><option value="">Nayi tasveer</option><option>Background change karo</option><option>Background remove karo</option><option>Object remove karo</option><option>Object add karo</option><option>Enhance / quality behtar karo</option><option>Style badlo (restyle)</option><option>Variation banao</option></select>
-    <button class="pbtn primary" id="imgGen">✨ Tasveer Banao</button>
-    <p class="note">Note: Reference photo par asal edit AI image service se hota hai; yahan photo dekh kar edit prompt ke saath nayi tasveer banti hai. Background remove jaisi cheez prompt se hogi, perfect cut-out ki guarantee nahi.</p>
-  </div><div class="pcard"><div id="imgResult" class="img-result">Tasveer yahan aayegi</div><div id="imgActions" class="row"></div></div></div>
-  <h3 class="ph3">Image History</h3><div class="img-grid" id="imgHist">${hist.map(i=>`<figure><img src="${i.url}" alt=""><figcaption>${esc(i.prompt.slice(0,60))}</figcaption></figure>`).join('')||'<p class="note">Abhi koi tasveer nahi bani.</p>'}</div>`;
+    <label>Edit option</label><select id="imgEdit"><option value="">New image</option><option>Change the background</option><option>Remove the background</option><option>Remove an object</option><option>Add an object</option><option>Enhance the quality</option><option>Change the style (restyle)</option><option>Create a variation</option></select>
+    <button class="pbtn primary" id="imgGen">✨ Create Image</button>
+    <p class="note">Note: reference photos are edited by the AI image service. Background removal is prompt-based, so a perfect cut-out is not guaranteed.</p>
+  </div><div class="pcard"><div id="imgResult" class="img-result">Your image will appear here</div><div id="imgActions" class="row"></div></div></div>
+  <h3 class="ph3">Image History</h3><div class="img-grid" id="imgHist">${hist.map(i=>`<figure><img src="${i.url}" alt=""><figcaption>${esc(i.prompt.slice(0,60))}</figcaption></figure>`).join('')||'<p class="note">No images created yet.</p>'}</div>`;
   let refName='';
   $('imgRef').onchange=e=>{const f=e.target.files[0];if(!f)return;refName=f.name;const r=new FileReader();r.onload=()=>{$('imgRefPrev').innerHTML=`<img class="ref-prev" src="${r.result}">`;window.addToLibrary({name:f.name,type:'image',dataUrl:String(r.result)});};r.readAsDataURL(f);};
   $('imgGen').onclick=()=>{
-    const p=$('imgPrompt').value.trim();if(!p){alert('Pehle tasveer ki tafseel likho.');return;}
+    const p=$('imgPrompt').value.trim();if(!p){alert('Please describe the image first.');return;}
     const [w,h]=$('imgRatio').value.split('x');
     const full=`${$('imgEdit').value?$('imgEdit').value+': ':''}${p}, ${$('imgStyle').value}${$('imgQuality').value}${refName?', based on reference photo':''}`;
     const count=Number($('imgCount').value)||1, scale=Number($('imgRes').value)||1;
@@ -790,9 +791,9 @@ function pageImages(){
         const fig=document.createElement('figure');fig.appendChild(im);grid.appendChild(fig);
         im.onload=()=>{const hh=store.get('muz_images',[]);hh.unshift({url:u2,prompt:p,date:Date.now()});store.set('muz_images',hh.slice(0,50));pageImagesRefreshHist();};}
       $('imgResult').innerHTML='';$('imgResult').appendChild(grid);
-      $('imgActions').innerHTML='<p class="note">Tasveer par click karo zoom ke liye. History se download/save bhi ho sakta hai.</p>';
+      $('imgActions').innerHTML='<p class="note">Click the image to zoom. You can also download or save it from History.</p>';
       return;}
-    $('imgResult').innerHTML='<p>⏳ Tasveer ban rahi hai, thoda intezar karo...</p>';
+    $('imgResult').innerHTML='<p>⏳ Creating your image, please wait...</p>';
     const img=new Image();img.crossOrigin='anonymous';
     img.onclick=()=>window.openZoom(url);
     img.onload=()=>{$('imgResult').innerHTML='';$('imgResult').appendChild(img);
@@ -800,11 +801,11 @@ function pageImages(){
       $('imgActions').innerHTML='';
       const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn';b.textContent=t;b.onclick=fn;$('imgActions').appendChild(b);};
       mk('⬇ Download',async()=>{try{const r=await fetch(url);download('muzammil-ai-image.jpg',await r.blob());}catch{window.open(url,'_blank');}});
-      mk('💾 Library mein Save',()=>{window.addToLibrary({name:p.slice(0,40)||'image',type:'image',url});alert('Library mein save ho gayi.');});
+      mk('💾 Save to Library',()=>{window.addToLibrary({name:p.slice(0,40)||'image',type:'image',url});alert('Saved to your Library.');});
       mk('🔀 Variation',()=>$('imgGen').click());
       pageImagesRefreshHist();
     };
-    img.onerror=()=>{$('imgResult').innerHTML='<p>❌ Tasveer nahi bani. Internet check karke dobara koshish karo.</p>';};
+    img.onerror=()=>{$('imgResult').innerHTML='<p>❌ The image could not be created. Check your connection and try again.</p>';};
     img.src=url;
   };
   function pageImagesRefreshHist(){const hist2=store.get('muz_images',[]);$('imgHist').innerHTML=hist2.map(i=>`<figure><img src="${i.url}"><figcaption>${esc(i.prompt.slice(0,60))}</figcaption></figure>`).join('');
@@ -814,8 +815,8 @@ function pageImages(){
     $('imgTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
     const t=b.dataset.tab;
     if(t==='create'){$('imgEdit').value='';$('imgPrompt').focus();window.scrollTo(0,0);panel.scrollTop=0;}
-    else if(t==='edit'){$('imgEdit').value='Background change karo';$('imgRef').focus();alert('Reference photo chuno, edit option select karo, phir Tasveer Banao dabao.');}
-    else if(t==='variations'){$('imgEdit').value='Variation banao';$('imgCount').value='4';alert('Variation mode: 4 tasveerein banein gi. Prompt likh kar Tasveer Banao dabao.');}
+    else if(t==='edit'){$('imgEdit').value='Change the background';$('imgRef').focus();alert('Choose a reference photo, select an edit option, then tap Create Image.');}
+    else if(t==='variations'){$('imgEdit').value='Create a variation';$('imgCount').value='4';alert('Variation mode: 4 images will be created. Enter a prompt and tap Create Image.');}
     else if(t==='history'||t==='mine'){$('imgHist').scrollIntoView({behavior:'smooth'});}
     else if(t==='reference'){$('imgRef').click();}
   });
@@ -823,24 +824,24 @@ function pageImages(){
 
 /* ---------- Library ---------- */
 function pageLibrary(){
-  panel.innerHTML=head('📚 Library','Tumhari files, tasveerein aur prompts — isi phone/browser mein save.')+`
+  panel.innerHTML=head('📚 Library','Your files, images, and prompts — saved in this browser.')+`
   <div class="row wrap">
     <input id="libSearch" class="pinput" placeholder="🔍 Library search...">
     <select id="libFilter"><option value="">All Files</option><option value="image">Images</option><option value="document">Documents</option><option value="pdf">PDFs</option><option value="prompt">Saved Prompts</option><option value="audio">Audio</option><option value="video">Video</option><option value="fav">⭐ Favorites</option></select>
     <select id="libSort"><option value="date">Sort: Date</option><option value="name">Sort: Name</option></select>
     <label class="pbtn">⬆ Upload File<input type="file" id="libUpload" hidden></label>
     <button class="pbtn" id="libFolder">📁 New Folder</button>
-    <button class="pbtn" id="libPrompt">💡 Prompt Save Karo</button>
+    <button class="pbtn" id="libPrompt">💡 Save a Prompt</button>
   </div><p class="note" id="libStorage"></p><div id="libList" class="plist"></div>
   <h3 class="ph3">Archived Chats</h3><div id="archList" class="plist"></div>`;
   const render=()=>{
     let lib=store.get('muz_library',[]);
     const folders=store.get('muz_folders',[]);
     const q=$('libSearch').value.toLowerCase(),f=$('libFilter').value;
-    $('libStorage').textContent=`${lib.length} files · Folders: ${folders.join(', ')||'koi nahi'} · Storage: isi browser ki local storage`;
+    $('libStorage').textContent=`${lib.length} files · Folders: ${folders.join(', ')||'none'} · Storage: this browser's local storage`;
     let items=lib.filter(i=>(!q||i.name.toLowerCase().includes(q))&&(!f||(f==='fav'?i.fav:i.type===f)));
     items.sort((a,b)=>$('libSort').value==='name'?a.name.localeCompare(b.name):b.date-a.date);
-    $('libList').innerHTML=items.length?'':'<p class="note">Kuch nahi mila. File upload karo ya Images Studio se tasveer save karo.</p>';
+    $('libList').innerHTML=items.length?'':'<p class="note">Nothing found. Upload a file or save an image from Images Studio.</p>';
     items.forEach(i=>{
       const d=document.createElement('div');d.className='prow';
       d.innerHTML=`${i.type==='image'&&(i.url||i.dataUrl)?`<img class="thumb" src="${i.url||i.dataUrl}">`:'<span class="fileico">📄</span>'}
@@ -851,108 +852,108 @@ function pageLibrary(){
       mk('⬇',async()=>{if(i.url){try{download(i.name+'.jpg',await(await fetch(i.url)).blob());}catch{window.open(i.url,'_blank');}}
         else if(i.dataUrl){const a=document.createElement('a');a.href=i.dataUrl;a.download=i.name;a.click();}
         else download(i.name+'.txt',new Blob([i.content||''],{type:'text/plain'}));});
-      mk('Rename',()=>{const n=prompt('Naya naam:',i.name);if(n){i.name=n;store.set('muz_library',lib);render();}});
-      mk('Folder',()=>{const fo=store.get('muz_folders',[]);const n=prompt('Folder ka naam likho'+(fo.length?' ('+fo.join(', ')+')':''),i.folder||'');if(n!==null){i.folder=n;if(n&&!fo.includes(n)){fo.push(n);store.set('muz_folders',fo);}store.set('muz_library',lib);render();}});
-      mk('🗑',()=>{if(confirm('Delete kar dein?')){lib=lib.filter(x=>x.id!==i.id);store.set('muz_library',lib);render();}});
+      mk('Rename',()=>{const n=prompt('New name:',i.name);if(n){i.name=n;store.set('muz_library',lib);render();}});
+      mk('Folder',()=>{const fo=store.get('muz_folders',[]);const n=prompt('Enter a folder name'+(fo.length?' ('+fo.join(', ')+')':''),i.folder||'');if(n!==null){i.folder=n;if(n&&!fo.includes(n)){fo.push(n);store.set('muz_folders',fo);}store.set('muz_library',lib);render();}});
+      mk('🗑',()=>{if(confirm('Delete this item?')){lib=lib.filter(x=>x.id!==i.id);store.set('muz_library',lib);render();}});
       $('libList').appendChild(d);
     });
     const arch=chats.filter(c=>c.archived);
-    $('archList').innerHTML=arch.length?'':'<p class="note">Koi archived chat nahi.</p>';
+    $('archList').innerHTML=arch.length?'':'<p class="note">No archived chats.</p>';
     arch.forEach(c=>{const d=document.createElement('div');d.className='prow';d.innerHTML=`<div class="grow"><strong>${esc(c.title)}</strong></div>`;
-      const b=document.createElement('button');b.className='pbtn small';b.textContent='Wapas Lao';b.onclick=()=>{c.archived=false;saveChats();renderHistory();render();};d.appendChild(b);$('archList').appendChild(d);});
+      const b=document.createElement('button');b.className='pbtn small';b.textContent='Restore';b.onclick=()=>{c.archived=false;saveChats();renderHistory();render();};d.appendChild(b);$('archList').appendChild(d);});
   };
   $('libSearch').oninput=render;$('libFilter').onchange=render;$('libSort').onchange=render;
   $('libUpload').onchange=e=>{const f=e.target.files[0];if(!f)return;const type=f.type.startsWith('image/')?'image':f.type.includes('pdf')?'pdf':f.type.startsWith('audio/')?'audio':f.type.startsWith('video/')?'video':'document';
-    if(f.size>2500000){alert('File bohat bari hai (2.5MB se zyada local storage mein nahi aayegi).');return;}
+    if(f.size>2500000){alert('This file is too large (over the 2.5 MB local storage limit).');return;}
     const r=new FileReader();r.onload=()=>{window.addToLibrary({name:f.name,type,dataUrl:String(r.result)});render();};r.readAsDataURL(f);};
-  $('libFolder').onclick=()=>{const n=prompt('Folder ka naam:');if(!n)return;const fo=store.get('muz_folders',[]);if(!fo.includes(n))fo.push(n);store.set('muz_folders',fo);render();};
-  $('libPrompt').onclick=()=>{const p=prompt('Apna prompt likho:');if(p){window.addToLibrary({name:p.slice(0,50),type:'prompt',content:p});render();}};
+  $('libFolder').onclick=()=>{const n=prompt('Folder name:');if(!n)return;const fo=store.get('muz_folders',[]);if(!fo.includes(n))fo.push(n);store.set('muz_folders',fo);render();};
+  $('libPrompt').onclick=()=>{const p=prompt('Enter your prompt:');if(p){window.addToLibrary({name:p.slice(0,50),type:'prompt',content:p});render();}};
   render();
 }
 
 /* ---------- Customize ---------- */
 function pageCustomize(){
   const list=store.get('muz_assistants',[]);const active=localStorage.getItem('muz_active_assistant');
-  panel.innerHTML=head('🤖 Customize AI','Apna custom assistant banao — uski instructions chat mein lagein gi.')+`
+  panel.innerHTML=head('🤖 Customize AI','Create your own custom assistant — its instructions will apply in chat.')+`
   <div class="pgrid"><div class="pcard">
     <input type="hidden" id="asId">
-    <label>Assistant Name</label><input id="asName" class="pinput" placeholder="Misal: Business Guru">
-    <label>Description</label><input id="asDesc" class="pinput" placeholder="Ye assistant kya karta hai">
-    <label>Custom Instructions</label><textarea id="asIns" rows="4" placeholder="Misal: Hamesha Roman Urdu mein jawab do, misaal ke saath"></textarea>
-    <label>Personality / Style</label><select id="asStyle"><option>Dostana</option><option>Professional</option><option>Teacher jaisa</option><option>Short aur seedha</option><option>Mazahiya</option></select>
-    <label>Language</label><select id="asLang"><option>Auto (sawal wali zuban)</option><option>Urdu</option><option>Roman Urdu</option><option>English</option></select>
+    <label>Assistant Name</label><input id="asName" class="pinput" placeholder="Example: Business Guru">
+    <label>Description</label><input id="asDesc" class="pinput" placeholder="What does this assistant do?">
+    <label>Custom Instructions</label><textarea id="asIns" rows="4" placeholder="Example: Always answer with practical examples"></textarea>
+    <label>Personality / Style</label><select id="asStyle"><option>Friendly</option><option>Professional</option><option>Teacher-like</option><option>Short and direct</option><option>Humorous</option></select>
+    <label>Language</label><select id="asLang"><option>Auto (match question language)</option><option>Urdu</option><option>Roman Urdu</option><option>English</option></select>
     <label class="check"><input type="checkbox" id="asWeb" checked> Web Search mode allowed</label>
     <label class="check"><input type="checkbox" id="asImg" checked> Image generation allowed</label>
     <label class="check"><input type="checkbox" id="asCode" checked> Code tools allowed</label>
-    <label>Visibility</label><select id="asVis"><option>Private</option><option>Public (share link se)</option></select>
+    <label>Visibility</label><select id="asVis"><option>Private</option><option>Public (via share link)</option></select>
     <label>Knowledge file (txt)</label><input type="file" id="asFile" accept=".txt,.md">
     <button class="pbtn primary" id="asSave">💾 Save Assistant</button>
   </div><div class="pcard"><h3 class="ph3">Mere Assistants</h3><div id="asList" class="plist"></div></div></div>`;
   let knowledge='';
-  $('asFile').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{knowledge=t.slice(0,4000);alert('Knowledge file lag gayi.');});};
-  const render=()=>{const l=store.get('muz_assistants',[]);$('asList').innerHTML=l.length?'':'<p class="note">Abhi koi assistant nahi. Left side se banao.</p>';
+  $('asFile').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{knowledge=t.slice(0,4000);alert('Knowledge file attached.');});};
+  const render=()=>{const l=store.get('muz_assistants',[]);$('asList').innerHTML=l.length?'':'<p class="note">No assistants yet. Create one using the form.</p>';
     l.forEach(a=>{const d=document.createElement('div');d.className='prow';
       d.innerHTML=`<div class="grow"><strong>${esc(a.name)} ${a.id===localStorage.getItem('muz_active_assistant')?'✅ Active':''}</strong><small>${esc(a.description||'')} · ${esc(a.style||'')} · ${esc(a.visibility||'Private')}</small></div>`;
       const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn small';b.textContent=t;b.onclick=fn;d.appendChild(b);};
-      mk('Use Karo',()=>{localStorage.setItem('muz_active_assistant',a.id);alert(a.name+' active ho gaya. Ab chat mein usi style mein jawab milega.');render();});
-      mk('Edit',()=>{$('asId').value=a.id;$('asName').value=a.name;$('asDesc').value=a.description||'';$('asIns').value=a.instructions||'';$('asStyle').value=a.style||'Dostana';$('asLang').value=a.language||'Auto (sawal wali zuban)';});
+      mk('Use',()=>{localStorage.setItem('muz_active_assistant',a.id);alert(a.name+' is now active. Chat replies will use this style.');render();});
+      mk('Edit',()=>{$('asId').value=a.id;$('asName').value=a.name;$('asDesc').value=a.description||'';$('asIns').value=a.instructions||'';$('asStyle').value=a.style||'Friendly';$('asLang').value=a.language||'Auto (match question language)';});
       mk('Duplicate',()=>{const l2=store.get('muz_assistants',[]);l2.push({...a,id:uid(),name:a.name+' Copy'});store.set('muz_assistants',l2);render();});
-      mk('Share',async()=>{const t=`MUZAMMIL AI Assistant: ${a.name}\n${a.description||''}\nInstructions: ${a.instructions||''}`;if(navigator.share)await navigator.share({title:a.name,text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);alert('Copy ho gaya.');}});
-      mk('🗑',()=>{if(confirm('Assistant delete kar dein?')){store.set('muz_assistants',store.get('muz_assistants',[]).filter(x=>x.id!==a.id));render();}});
+      mk('Share',async()=>{const t=`MUZAMMIL AI Assistant: ${a.name}\n${a.description||''}\nInstructions: ${a.instructions||''}`;if(navigator.share)await navigator.share({title:a.name,text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);alert('Copied.');}});
+      mk('🗑',()=>{if(confirm('Delete this assistant?')){store.set('muz_assistants',store.get('muz_assistants',[]).filter(x=>x.id!==a.id));render();}});
       $('asList').appendChild(d);});
   };
-  $('asSave').onclick=()=>{const name=$('asName').value.trim();if(!name){alert('Assistant ka naam likho.');return;}
+  $('asSave').onclick=()=>{const name=$('asName').value.trim();if(!name){alert('Please enter an assistant name.');return;}
     const l=store.get('muz_assistants',[]);const id=$('asId').value||uid();
     const a={id,name,description:$('asDesc').value,instructions:$('asIns').value+(knowledge?'\nKnowledge: '+knowledge:''),style:$('asStyle').value,language:$('asLang').value,visibility:$('asVis').value,web:$('asWeb').checked,img:$('asImg').checked,code:$('asCode').checked};
     const ix=l.findIndex(x=>x.id===id);if(ix>=0)l[ix]=a;else l.push(a);
-    store.set('muz_assistants',l);localStorage.setItem('muz_active_assistant',id);alert('Assistant save aur active ho gaya.');render();};
+    store.set('muz_assistants',l);localStorage.setItem('muz_active_assistant',id);alert('Assistant saved and activated.');render();};
   render();
 }
 
 /* ---------- Projects ---------- */
 function pageProjects(){
-  panel.innerHTML=head('📁 Projects','Har project ki apni instructions, chats aur files.')+`
+  panel.innerHTML=head('📁 Projects','Each project has its own instructions, chats, and files.')+`
   <div class="pgrid"><div class="pcard">
     <input type="hidden" id="prId">
-    <label>Project Name</label><input id="prName" class="pinput" placeholder="Misal: Meri Website">
+    <label>Project Name</label><input id="prName" class="pinput" placeholder="Example: My Website">
     <label>Description</label><input id="prDesc" class="pinput">
-    <label>Project Instructions</label><textarea id="prIns" rows="4" placeholder="Is project mein AI ko kya yaad rakhna hai"></textarea>
+    <label>Project Instructions</label><textarea id="prIns" rows="4" placeholder="What should the AI remember for this project?"></textarea>
     <button class="pbtn primary" id="prSave">💾 Save Project</button>
   </div><div class="pcard"><input id="prSearch" class="pinput" placeholder="🔍 Project search..."><div id="prList" class="plist"></div></div></div>`;
   const render=()=>{const q=$('prSearch').value.toLowerCase();const l=store.get('muz_projects',[]).filter(p=>!q||p.name.toLowerCase().includes(q));
-    $('prList').innerHTML=l.length?'':'<p class="note">Abhi koi project nahi.</p>';
+    $('prList').innerHTML=l.length?'':'<p class="note">No projects yet.</p>';
     l.forEach(p=>{const d=document.createElement('div');d.className='prow';
       const pchats=chats.filter(c=>c.projectId===p.id);
       d.innerHTML=`<div class="grow"><strong>📁 ${esc(p.name)} ${p.archived?'(Archived)':''}</strong><small>${esc(p.description||'')} · ${pchats.length} chats</small>
       <small>${pchats.map(c=>esc(c.title)).join(' · ')}</small></div>`;
       const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn small';b.textContent=t;b.onclick=fn;d.appendChild(b);};
-      mk('Chat Shuru',()=>{openPage('home');activeId=null;window.__nextProject=p.id;const orig=sendMessage;els.input.value='';els.input.placeholder='Project "'+p.name+'" mein sawal likho...';els.input.focus();
+      mk('Start Chat',()=>{openPage('home');activeId=null;window.__nextProject=p.id;const orig=sendMessage;els.input.value='';els.input.placeholder='Project "'+p.name+'" — type your question...';els.input.focus();
         const iv=setInterval(()=>{const c=activeChat();if(c&&window.__nextProject){c.projectId=window.__nextProject;window.__nextProject=null;saveChats();clearInterval(iv);}},500);setTimeout(()=>clearInterval(iv),120000);});
       mk('Edit',()=>{$('prId').value=p.id;$('prName').value=p.name;$('prDesc').value=p.description||'';$('prIns').value=p.instructions||'';});
       mk(p.archived?'Unarchive':'Archive',()=>{const l2=store.get('muz_projects',[]);const x=l2.find(y=>y.id===p.id);x.archived=!x.archived;store.set('muz_projects',l2);render();});
-      mk('Share',async()=>{const t=`Project: ${p.name}\n${p.description||''}\n${p.instructions||''}`;if(navigator.share)await navigator.share({title:p.name,text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);alert('Copy ho gaya.');}});
-      mk('🗑',()=>{if(confirm('Project delete kar dein? Chats delete nahi hongi.')){store.set('muz_projects',store.get('muz_projects',[]).filter(x=>x.id!==p.id));render();}});
+      mk('Share',async()=>{const t=`Project: ${p.name}\n${p.description||''}\n${p.instructions||''}`;if(navigator.share)await navigator.share({title:p.name,text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);alert('Copied.');}});
+      mk('🗑',()=>{if(confirm('Delete this project? Its chats will not be deleted.')){store.set('muz_projects',store.get('muz_projects',[]).filter(x=>x.id!==p.id));render();}});
       $('prList').appendChild(d);});
   };
   $('prSearch').oninput=render;
-  $('prSave').onclick=()=>{const name=$('prName').value.trim();if(!name){alert('Project ka naam likho.');return;}
+  $('prSave').onclick=()=>{const name=$('prName').value.trim();if(!name){alert('Please enter a project name.');return;}
     const l=store.get('muz_projects',[]);const id=$('prId').value||uid();
     const p={id,name,description:$('prDesc').value,instructions:$('prIns').value,chats:(l.find(x=>x.id===id)||{}).chats||[]};
     const ix=l.findIndex(x=>x.id===id);if(ix>=0)l[ix]={...l[ix],...p};else l.push(p);
-    store.set('muz_projects',l);alert('Project save ho gaya.');render();};
+    store.set('muz_projects',l);alert('Project saved.');render();};
   render();
 }
 
 /* ---------- Remote / AI Agent ---------- */
 function pageRemote(){
   const perms=store.get('muz_agent_perms',{confirm:true,files:true,web:false});
-  panel.innerHTML=head('🤖 Remote / AI Agent','Agent task do — AI plan bana kar step by step kaam karega aur result dega. Sach: ye agent tumhare device ya dusre computer ko control nahi karta, koi remote backend connect nahi hai. Kaam sirf AI jawab/research/document ki surat mein hota hai.')+`
-  <div class="pgrid"><div class="pcard"><h3 class="ph3">Naya Agent Task</h3>
-    <label>Task likho</label><textarea id="agTask" rows="4" placeholder="Misal: Mere online karobar ke liye 7 din ka marketing plan banao"></textarea>
-    <label class="check"><input type="checkbox" id="agConfirm" ${perms.confirm?'checked':''}> Sensitive kaam se pehle mujh se poochho</label>
-    <label class="check"><input type="checkbox" id="agFiles" ${perms.files?'checked':''}> Library files istemal kar sakta hai</label>
-    <label class="check"><input type="checkbox" id="agWeb" ${perms.web?'checked':''}> Web research mode (live web nahi, AI maloomat)</label>
-    <button class="pbtn primary" id="agRun">▶ Task Chalao</button>
+  panel.innerHTML=head('🤖 Remote / AI Agent','Give the agent a task — it will plan and work step by step, then deliver a result. Please note: this agent does not control your device or another computer, and no remote backend is connected. Work is delivered as AI answers, research, or documents.')+`
+  <div class="pgrid"><div class="pcard"><h3 class="ph3">New Agent Task</h3>
+    <label>Describe the task</label><textarea id="agTask" rows="4" placeholder="Example: Create a 7-day marketing plan for my online business"></textarea>
+    <label class="check"><input type="checkbox" id="agConfirm" ${perms.confirm?'checked':''}> Ask me before sensitive actions</label>
+    <label class="check"><input type="checkbox" id="agFiles" ${perms.files?'checked':''}> Allow use of Library files</label>
+    <label class="check"><input type="checkbox" id="agWeb" ${perms.web?'checked':''}> Web research mode (no live web access; AI knowledge only)</label>
+    <button class="pbtn primary" id="agRun">▶ Run Task</button>
     <p class="note">Device: ${esc(navigator.platform||'')} · Online: ${navigator.onLine?'✅':'❌'} · Screen: ${screen.width}×${screen.height}</p>
   </div><div class="pcard"><h3 class="ph3">Tasks (Running / Completed / Failed)</h3><div id="agList" class="plist"></div></div></div>`;
   let aborter2=null;
@@ -960,7 +961,7 @@ function pageRemote(){
   ['agConfirm','agFiles','agWeb'].forEach(id=>$(id).onchange=savePerms);
   const render=()=>{
     const tasks=store.get('muz_agent_tasks',[]);
-    $('agList').innerHTML=tasks.length?'':'<p class="note">Abhi koi task nahi. Left side se pehla task chalao.</p>';
+    $('agList').innerHTML=tasks.length?'':'<p class="note">No tasks yet. Run your first task using the form.</p>';
     tasks.forEach(t=>{
       const d=document.createElement('div');d.className='prow';
       const pct=t.status==='completed'?100:t.status==='running'?60:t.status==='failed'?100:20;
@@ -971,7 +972,7 @@ function pageRemote(){
       const mk=(label,fn)=>{const b=document.createElement('button');b.className='pbtn small';b.textContent=label;b.onclick=fn;d.appendChild(b);};
       if(t.status==='running')mk('⏹ Stop',()=>{if(aborter2)aborter2.abort();});
       if(t.status==='failed'||t.status==='stopped')mk('↻ Resume',()=>runTask(t));
-      if(t.result){mk('Chat mein Kholo',()=>{openPage('home');activeId=null;renderMessages();els.input.value='Is agent task ke result par aage kaam karo:\n\n'+t.result.slice(0,3000);autoGrow();els.input.focus();});
+      if(t.result){mk('Open in Chat',()=>{openPage('home');activeId=null;renderMessages();els.input.value='Continue working on this agent task result:\n\n'+t.result.slice(0,3000);autoGrow();els.input.focus();});
         mk('⬇ Result',()=>download('agent-task.txt',new Blob([t.title+'\n\n'+t.result],{type:'text/plain'})));}
       mk('🗑',()=>{store.set('muz_agent_tasks',store.get('muz_agent_tasks',[]).filter(x=>x.id!==t.id));render();});
       $('agList').appendChild(d);
@@ -985,31 +986,31 @@ function pageRemote(){
     aborter2=new AbortController();
     let context='';
     if($('agFiles').checked){const lib=store.get('muz_library',[]).filter(i=>i.content).slice(0,3);
-      if(lib.length)context='\n\nLibrary files ka content:\n'+lib.map(i=>'['+i.name+'] '+String(i.content).slice(0,1500)).join('\n');}
-    const prompt='Tum MUZAMMIL AI Agent ho. Ye task multi-step tareeqay se mukammal karo:\n\nTASK: '+t.title+context+
-      '\n\nPehle chhota sa plan (steps) likho, phir har step ka kaam karke final result do. '+
-      ($('agWeb').checked?'Research style mein tafseel do, jaali sources mat banao. ':'')+
-      'Aakhir mein "✅ Task Mukammal" likho.';
+      if(lib.length)context='\n\nLibrary file contents:\n'+lib.map(i=>'['+i.name+'] '+String(i.content).slice(0,1500)).join('\n');}
+    const prompt='You are the MUZAMMIL AI Agent. Complete this task in multiple steps. Reply in the same language as the task.\n\nTASK: '+t.title+context+
+      '\n\nFirst write a short plan, then complete each step and give the final result. '+
+      ($('agWeb').checked?'Give research-style detail and never invent sources. ':'')+
+      'End with "✅ Task Complete".';
     try{
       const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({messages:[{role:'user',content:prompt}]}),signal:aborter2.signal});
-      if(!res.ok)throw new Error('Server se jawab nahi aaya ('+res.status+')');
+      if(!res.ok)throw new Error('No response from the server ('+res.status+')');
       const reader=res.body.getReader(),dec=new TextDecoder();let buf='',out='';
       for(;;){const{done,value}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});
         const lines=buf.split('\n');buf=lines.pop()||'';
         for(const line of lines){const s=line.trim();if(!s.startsWith('data:'))continue;const p=s.slice(5).trim();if(p==='[DONE]')continue;
           try{const j=JSON.parse(p);if(j.error)throw new Error(j.error);if(j.delta){out+=j.delta;t.result=out;render();}}catch(e){if(e.message&&!/JSON|Unexpected/.test(e.message))throw e;}}}
-      if(!out.trim())throw new Error('Khaali jawab aaya');
+      if(!out.trim())throw new Error('The response was empty');
       t.status='completed';t.result=out;
     }catch(e){
       t.status=(e.name==='AbortError')?'stopped':'failed';
-      t.result=(t.result||'')+'\n['+(e.name==='AbortError'?'Task rok diya gaya':'Masla: '+e.message)+']';
+      t.result=(t.result||'')+'\n['+(e.name==='AbortError'?'Task stopped':'Error: '+e.message)+']';
     }
     aborter2=null;store.set('muz_agent_tasks',tasks);render();
   }
   $('agRun').onclick=()=>{
-    const title=$('agTask').value.trim();if(!title){alert('Pehle task likho.');return;}
-    if($('agConfirm').checked&&!confirm('Agent ye task chalaye?\n\n'+title))return;
+    const title=$('agTask').value.trim();if(!title){alert('Please describe the task first.');return;}
+    if($('agConfirm').checked&&!confirm('Run this agent task?\n\n'+title))return;
     savePerms();runTask({id:uid(),title,status:'pending',date:Date.now(),result:''});
   };
   render();
@@ -1017,45 +1018,45 @@ function pageRemote(){
 
 /* ---------- Explore ---------- */
 const CATALOG=[
- ['Business Guru','Business','Karobar, marketing aur paisay ke mashwaray','Tum business expert ho. Practical mashwaray do, numbers ke saath.'],
- ['Ustad Ji','Education','Parhai, exam aur seekhne mein madad','Tum teacher ho. Asaan zuban mein step by step samjhao, aakhir mein chhota quiz lo.'],
- ['Code Dost','Programming','Coding, website aur bug fix','Tum senior programmer ho. Saaf code do, Urdu/Roman Urdu mein samjhao.'],
- ['Writer Sahab','Writing','Kahani, script, post aur caption','Tum professional writer ho. Dilchasp aur saaf likho.'],
- ['Researcher','Research','Tafseeli research report style jawab','Tum researcher ho. Report style: khulasa, tafseel, natija. Jaali sources mat banao.'],
- ['Image Artist','Image','Tasveer ke prompt aur design ideas','Tum image prompt expert ho. English mein tafseeli image prompt do.'],
- ['Marketing Wala','Marketing','Ads, social media aur sales','Tum marketing expert ho. Viral ideas aur ad copy do.'],
- ['Sehat Dost','Productivity','Routine, sehat aur achi aadatein','Tum sehat aur routine ke coach ho. Asaan practical plan do.'],
- ['Design Wala','Design','Logo, poster aur design ideas','Tum graphic designer ho. Design ideas aur image prompts do.'],
- ['Data Analyst','Data Analysis','Numbers, table aur report samjhao','Tum data analyst ho. Data ko table aur asaan khulasay mein samjhao.'],
- ['Tarjuman','Translation','Urdu, English aur dusri zubanon mein tarjuma','Tum translator ho. Sirf tarjuma do, matlab wahi rakho.'],
- ['Social Media Star','Social Media','Facebook, Instagram, TikTok posts','Tum social media expert ho. Viral post ideas, captions aur hashtags do.'],
- ['Personal Dost','Personal Assistants','Rozana kaam, yaad dehani aur plan','Tum personal assistant ho. Din ka plan aur kaam ki list banao.'],
- ['⭐ Featured: Business Guru','Featured','Sab se zyada istemal hone wala assistant','Tum business expert ho. Practical mashwaray do.'],
- ['🔥 Popular: Writer Sahab','Popular','Logon ka pasandeeda writing assistant','Tum professional writer ho. Dilchasp likho.'],
+ ['Business Guru','Business','Advice on business, marketing, and money','You are a business expert. Give practical advice with numbers. Reply in the user\'s language.'],
+ ['Teacher','Education','Help with studying, exams, and learning','You are a teacher. Explain step by step in simple language and end with a short quiz. Reply in the user\'s language.'],
+ ['Code Assistant','Programming','Coding, websites, and bug fixes','You are a senior programmer. Write clean code and explain clearly. Reply in the user\'s language.'],
+ ['Writer','Writing','Stories, scripts, posts, and captions','You are a professional writer. Write clearly and engagingly. Reply in the user\'s language.'],
+ ['Researcher','Research','Detailed, report-style research answers','You are a researcher. Use report style: summary, detail, conclusion. Never invent sources. Reply in the user\'s language.'],
+ ['Image Artist','Image','Image prompts and design ideas','You are an image prompt expert. Provide detailed image prompts in English.'],
+ ['Marketing Expert','Marketing','Ads, social media, and sales','You are a marketing expert. Provide viral ideas and ad copy. Reply in the user\'s language.'],
+ ['Health Coach','Productivity','Routines, health, and good habits','You are a health and routine coach. Give simple, practical plans. Reply in the user\'s language.'],
+ ['Designer','Design','Logo, poster, and design ideas','You are a graphic designer. Provide design ideas and image prompts. Reply in the user\'s language.'],
+ ['Data Analyst','Data Analysis','Explain numbers, tables, and reports','You are a data analyst. Explain data with tables and simple summaries. Reply in the user\'s language.'],
+ ['Translator','Translation','Translate between Urdu, English, and other languages','You are a translator. Give only the translation and preserve the meaning.'],
+ ['Social Media Star','Social Media','Facebook, Instagram, and TikTok posts','You are a social media expert. Provide viral post ideas, captions, and hashtags. Reply in the user\'s language.'],
+ ['Personal Assistant','Personal Assistants','Daily tasks, reminders, and planning','You are a personal assistant. Create daily plans and task lists. Reply in the user\'s language.'],
+ ['⭐ Featured: Business Guru','Featured','Our most-used assistant','You are a business expert. Give practical advice. Reply in the user\'s language.'],
+ ['🔥 Popular: Writer','Popular','A popular writing assistant','You are a professional writer. Write engagingly. Reply in the user\'s language.'],
 ];
 function pageExplore(){
-  panel.innerHTML=head('✨ Explore AI','Assistant chuno aur foran chat shuru karo.')+`
+  panel.innerHTML=head('✨ Explore AI','Choose an assistant and start chatting instantly.')+`
   <div class="row wrap"><input id="exSearch" class="pinput" placeholder="🔍 Assistant search...">
-  <select id="exCat"><option value="">Sab Categories</option>${[...new Set(CATALOG.map(c=>c[1]))].map(c=>`<option>${c}</option>`).join('')}</select>
-  <button class="pbtn" id="exCreate">+ Apna Assistant Banao</button></div>
+  <select id="exCat"><option value="">All Categories</option>${[...new Set(CATALOG.map(c=>c[1]))].map(c=>`<option>${c}</option>`).join('')}</select>
+  <button class="pbtn" id="exCreate">+ Create Your Own Assistant</button></div>
   <div id="exGrid" class="cards"></div>`;
   const render=()=>{const q=$('exSearch').value.toLowerCase(),cat=$('exCat').value;
     $('exGrid').innerHTML='';
     CATALOG.filter(c=>(!q||(c[0]+c[2]).toLowerCase().includes(q))&&(!cat||c[1]===cat)).forEach(c=>{
       const d=document.createElement('div');d.className='card';
       d.innerHTML=`<strong>🤖 ${esc(c[0])}</strong><small>${esc(c[1])} · ${esc(c[2])}</small>`;
-      const b=document.createElement('button');b.className='pbtn primary';b.textContent='Chat Shuru Karo';
+      const b=document.createElement('button');b.className='pbtn primary';b.textContent='Start Chat';
       b.onclick=()=>{const l=store.get('muz_assistants',[]);let a=l.find(x=>x.name===c[0]);
-        if(!a){a={id:uid(),name:c[0],description:c[2],instructions:c[3],style:'Professional',language:'Auto (sawal wali zuban)'};l.push(a);store.set('muz_assistants',l);}
+        if(!a){a={id:uid(),name:c[0],description:c[2],instructions:c[3],style:'Professional',language:'Auto (match question language)'};l.push(a);store.set('muz_assistants',l);}
         localStorage.setItem('muz_active_assistant',a.id);openPage('home');activeId=null;renderMessages();
-        els.input.value='Assalam-o-Alaikum! Apna taaruf karao aur batao tum meri kya madad kar sakte ho.';sendMessage();};
+        els.input.value='Hello! Please introduce yourself and tell me how you can help me.';sendMessage();};
       const row=document.createElement('div');row.className='row';
       const sv=document.createElement('button');sv.className='pbtn small';sv.textContent='💾 Save';
-      sv.onclick=()=>{const l=store.get('muz_assistants',[]);if(!l.find(x=>x.name===c[0])){l.push({id:uid(),name:c[0],description:c[2],instructions:c[3],style:'Professional',language:'Auto (sawal wali zuban)'});store.set('muz_assistants',l);}alert(c[0]+' Customize mein save ho gaya.');};
+      sv.onclick=()=>{const l=store.get('muz_assistants',[]);if(!l.find(x=>x.name===c[0])){l.push({id:uid(),name:c[0],description:c[2],instructions:c[3],style:'Professional',language:'Auto (match question language)'});store.set('muz_assistants',l);}alert(c[0]+' saved to Customize.');};
       const sh=document.createElement('button');sh.className='pbtn small';sh.textContent='↗ Share';
-      sh.onclick=async()=>{const t='MUZAMMIL AI Assistant: '+c[0]+' — '+c[2]+'\n'+location.href;if(navigator.share)await navigator.share({title:c[0],text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);alert('Copy ho gaya.');}};
+      sh.onclick=async()=>{const t='MUZAMMIL AI Assistant: '+c[0]+' — '+c[2]+'\n'+location.href;if(navigator.share)await navigator.share({title:c[0],text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);alert('Copied.');}};
       row.append(sv,sh);d.append(b,row);$('exGrid').appendChild(d);});
-    if(!$('exGrid').children.length)$('exGrid').innerHTML='<p class="note">Koi assistant nahi mila.</p>';
+    if(!$('exGrid').children.length)$('exGrid').innerHTML='<p class="note">No assistants found.</p>';
   };
   $('exSearch').oninput=render;$('exCat').onchange=render;$('exCreate').onclick=()=>openPage('customize');render();
 }
@@ -1063,15 +1064,15 @@ function pageExplore(){
 /* ---------- Voice page ---------- */
 function pageVoice(){
   const voices=window.speechSynthesis?speechSynthesis.getVoices():[];
-  panel.innerHTML=head('🎙️ Voice Mode','Bolo, AI awaz mein jawab dega. Urdu sawal = Urdu jawab, English = English.')+`
+  panel.innerHTML=head('🎙️ Voice Mode','Speak and the AI will reply by voice. Urdu questions get Urdu replies; English gets English.')+`
   <div class="pcard">
-    <button class="pbtn primary big" id="vStart">📞 Voice Call Shuru Karo</button>
-    <label>Awaz ki zuban</label><select id="vLang"><option value="ur-PK">Urdu</option><option value="en-US">English</option></select>
-    <label>Awaz chuno (device ki awazein)</label><select id="vVoice">${voices.map((v,i)=>`<option value="${i}">${esc(v.name)} (${esc(v.lang)})</option>`).join('')||'<option>Default awaz</option>'}</select>
-    <button class="pbtn" id="vTest">🔊 Awaz Test Karo</button>
-    <p class="note">Voice ke liye Chrome ya Edge behtar hai. Pehli dafa mic ki Allow ijazat dena hogi. Call ke dauran ✕ se call band, 🎤 se mic band/chalu hota hai.</p>
+    <button class="pbtn primary big" id="vStart">📞 Start Voice Call</button>
+    <label>Voice language</label><select id="vLang"><option value="ur-PK">Urdu</option><option value="en-US">English</option></select>
+    <label>Choose a voice (device voices)</label><select id="vVoice">${voices.map((v,i)=>`<option value="${i}">${esc(v.name)} (${esc(v.lang)})</option>`).join('')||'<option>Default voice</option>'}</select>
+    <button class="pbtn" id="vTest">🔊 Test Voice</button>
+    <p class="note">Voice works best in Chrome or Edge. You will need to allow microphone access the first time. During a call, ✕ ends the call and 🎤 mutes or unmutes the microphone.</p>
     <h3 class="ph3">Voice Chat History</h3>
-    <div class="plist">${chats.slice(0,10).map(c=>`<div class="prow"><div class="grow"><strong>${esc(c.title)}</strong><small>${c.messages.length} messages</small></div></div>`).join('')||'<p class="note">Abhi koi chat nahi.</p>'}</div>
+    <div class="plist">${chats.slice(0,10).map(c=>`<div class="prow"><div class="grow"><strong>${esc(c.title)}</strong><small>${c.messages.length} messages</small></div></div>`).join('')||'<p class="note">No chats yet.</p>'}</div>
   </div>`;
   $('vLang').value=localStorage.getItem('voice_lang')||'ur-PK';
   $('vLang').onchange=e=>localStorage.setItem('voice_lang',e.target.value);
@@ -1083,22 +1084,22 @@ function pageVoice(){
 
 /* ---------- Documents ---------- */
 function pageDocuments(){
-  panel.innerHTML=head('📄 Documents','Document likho ya AI se banwao, phir download karo.')+`
+  panel.innerHTML=head('📄 Documents','Write a document or generate one with AI, then download it.')+`
   <div class="pcard">
-    <label>Title</label><input id="docTitle" class="pinput" placeholder="Document ka naam">
-    <label>AI se banwana hai to topic likho</label>
-    <div class="row"><input id="docTopic" class="pinput grow" placeholder="Misal: Online karobar par report"><button class="pbtn" id="docAI">🤖 AI se Likho</button></div>
-    <label>Content</label><textarea id="docBody" rows="12" placeholder="Yahan document likho..."></textarea>
+    <label>Title</label><input id="docTitle" class="pinput" placeholder="Document name">
+    <label>Enter a topic to generate with AI</label>
+    <div class="row"><input id="docTopic" class="pinput grow" placeholder="Example: A report on online business"><button class="pbtn" id="docAI">🤖 Write with AI</button></div>
+    <label>Content</label><textarea id="docBody" rows="12" placeholder="Write your document here..."></textarea>
     <div class="row wrap">
       <button class="pbtn" data-dl="txt">⬇ TXT</button><button class="pbtn" data-dl="md">⬇ Markdown</button>
       <button class="pbtn" data-dl="doc">⬇ Word (.doc)</button><button class="pbtn" data-dl="csv">⬇ Excel (.csv)</button>
       <button class="pbtn" data-dl="html">⬇ HTML / Presentation</button><button class="pbtn" id="docPdf">🖨 PDF (Print)</button>
-      <button class="pbtn primary" id="docSave">💾 Library mein Save</button>
+      <button class="pbtn primary" id="docSave">💾 Save to Library</button>
     </div>
-    <p class="note">Word/Excel file browser se banti hai aur Word/Excel mein khul jati hai. PDF ke liye Print mein "Save as PDF" chuno.</p>
+    <p class="note">Word and Excel files are generated in your browser and open in Word or Excel. For PDF, choose "Save as PDF" in the print dialog.</p>
   </div>`;
-  $('docAI').onclick=()=>{const t=$('docTopic').value.trim();if(!t){alert('Topic likho.');return;}
-    openPage('home');activeId=null;renderMessages();els.input.value='Mere liye is topic par mukammal document/report likho, headings ke saath: '+t;sendMessage();};
+  $('docAI').onclick=()=>{const t=$('docTopic').value.trim();if(!t){alert('Please enter a topic.');return;}
+    openPage('home');activeId=null;renderMessages();els.input.value='Write a complete document/report for me on this topic, with headings: '+t;sendMessage();};
   panel.querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>{
     const title=$('docTitle').value.trim()||'muzammil-ai-document',body=$('docBody').value;
     if(b.dataset.dl==='doc')download(title+'.doc',new Blob(['<html><body><h1>'+esc(title)+'</h1><pre style="font-family:Calibri;white-space:pre-wrap">'+esc(body)+'</pre></body></html>'],{type:'application/msword'}));
@@ -1106,13 +1107,13 @@ function pageDocuments(){
     else download(title+'.'+b.dataset.dl,new Blob([body],{type:'text/plain;charset=utf-8'}));
   });
   $('docPdf').onclick=()=>{const w=window.open('','_blank');w.document.write('<h1>'+esc($('docTitle').value)+'</h1><pre style="white-space:pre-wrap;font-family:sans-serif">'+esc($('docBody').value)+'</pre>');w.document.close();w.print();};
-  $('docSave').onclick=()=>{window.addToLibrary({name:$('docTitle').value.trim()||'Document',type:'document',content:$('docBody').value});alert('Library mein save ho gaya.');};
+  $('docSave').onclick=()=>{window.addToLibrary({name:$('docTitle').value.trim()||'Document',type:'document',content:$('docBody').value});alert('Saved to your Library.');};
 }
 
 /* ---------- Settings ---------- */
 function pageSettings(){
   const st=store.get('muz_settings',{});
-  panel.innerHTML=head('⚙️ Settings','Profile, theme, zuban, instructions aur data — sab isi browser mein save.')+`
+  panel.innerHTML=head('⚙️ Settings','Profile, theme, language, instructions, and data — all saved in this browser.')+`
   <div class="tabs" id="stTabs">
     <button data-tab="profile" class="active">👤 Profile</button><button data-tab="personal">🎨 Personalization</button>
     <button data-tab="appearance">🌙 Appearance</button><button data-tab="data">🗄️ Data</button>
@@ -1127,22 +1128,22 @@ function pageSettings(){
       body.innerHTML=`<h3 class="ph3">Profile</h3>
         ${s.pic?`<img class="thumb" style="width:84px;height:84px;border-radius:50%" src="${s.pic}">`:''}
         <label>Profile Picture</label><input type="file" id="stPic" accept="image/*">
-        <label>Profile Name</label><input id="stName" class="pinput" value="${esc(s.name||'')}" placeholder="Tumhara naam">
-        <label>Email (sirf isi browser mein save, koi account nahi banta)</label><input id="stEmail" class="pinput" type="email" value="${esc(s.email||'')}" placeholder="name@example.com">
+        <label>Profile Name</label><input id="stName" class="pinput" value="${esc(s.name||'')}" placeholder="Your name">
+        <label>Email (saved only in this browser; no account is created)</label><input id="stEmail" class="pinput" type="email" value="${esc(s.email||'')}" placeholder="name@example.com">
         <button class="pbtn primary" id="stSaveProfile">💾 Save Profile</button>`;
       $('stPic').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{save({pic:String(r.result)});tabs.profile();};r.readAsDataURL(f);};
-      $('stSaveProfile').onclick=()=>{save({name:$('stName').value,email:$('stEmail').value});alert('Profile save ho gaya.');};
+      $('stSaveProfile').onclick=()=>{save({name:$('stName').value,email:$('stEmail').value});alert('Profile saved.');};
     },
     personal(){
       const s=store.get('muz_settings',{});
       body.innerHTML=`<h3 class="ph3">Personalization</h3>
-        <label>Custom Instructions</label><textarea id="stIns" rows="3" placeholder="AI hamesha kya yaad rakhe">${esc(s.instructions||'')}</textarea>
-        <label>Personality</label><select id="stPers"><option>Dostana</option><option>Professional</option><option>Teacher jaisa</option><option>Short aur seedha</option></select>
+        <label>Custom Instructions</label><textarea id="stIns" rows="3" placeholder="What should the AI always remember?">${esc(s.instructions||'')}</textarea>
+        <label>Personality</label><select id="stPers"><option>Friendly</option><option>Professional</option><option>Teacher-like</option><option>Short and direct</option></select>
         <label>Preferred Language</label><select id="stLang"><option>Auto</option><option>Urdu</option><option>Roman Urdu</option><option>English</option></select>
-        <label>Memory</label><p class="note">Chat history isi browser mein yaad rehti hai (${chats.length} chats). Memory band karna ho to Temporary Chat istemal karo, ya Data tab se chats delete karo.</p>
+        <label>Memory</label><p class="note">Chat history is stored in this browser (${chats.length} chats). To avoid saving a conversation, use Temporary Chat, or delete chats from the Data tab.</p>
         <button class="pbtn primary" id="stSavePers">💾 Save</button>`;
-      $('stPers').value=s.personality||'Dostana';$('stLang').value=s.language||'Auto';
-      $('stSavePers').onclick=()=>{save({instructions:$('stIns').value,personality:$('stPers').value,language:$('stLang').value});alert('Save ho gaya.');};
+      $('stPers').value=s.personality||'Friendly';$('stLang').value=s.language||'Auto';
+      $('stSavePers').onclick=()=>{save({instructions:$('stIns').value,personality:$('stPers').value,language:$('stLang').value});alert('Saved.');};
     },
     appearance(){
       const s=store.get('muz_settings',{});
@@ -1160,41 +1161,41 @@ function pageSettings(){
       $('stLight').onclick=()=>setTheme('light');
       $('stSystem').onclick=()=>setTheme('system');
       $('stAccent').oninput=e=>document.documentElement.style.setProperty('--accent',e.target.value);
-      $('stSaveApp').onclick=()=>{save({accent:$('stAccent').value});alert('Appearance save ho gayi.');};
+      $('stSaveApp').onclick=()=>{save({accent:$('stAccent').value});alert('Appearance saved.');};
     },
     data(){
       body.innerHTML=`<h3 class="ph3">Data Controls</h3>
-        <p class="note">${chats.length} chats · ${store.get('muz_library',[]).length} library files · ${store.get('muz_projects',[]).length} projects — sab isi browser mein.</p>
-        <div class="row wrap"><button class="pbtn" id="stExport">⬇ Saara Data Export</button>
-        <button class="pbtn" id="stDelChats">🗑 Saari Chats Delete</button>
-        <button class="pbtn" id="stDelAll">🗑 Saara Data Delete</button></div>
-        <p class="note">Browser badlo ge to history wahan nahi milegi, is liye Export kar lena. Temporary Chat save nahi hoti.</p>`;
+        <p class="note">${chats.length} chats · ${store.get('muz_library',[]).length} library files · ${store.get('muz_projects',[]).length} projects — all in this browser.</p>
+        <div class="row wrap"><button class="pbtn" id="stExport">⬇ Export All Data</button>
+        <button class="pbtn" id="stDelChats">🗑 Delete All Chats</button>
+        <button class="pbtn" id="stDelAll">🗑 Delete All Data</button></div>
+        <p class="note">History will not be available in a different browser, so export your data to keep it. Temporary Chats are not saved.</p>`;
       $('stExport').onclick=()=>download('muzammil-ai-data.json',new Blob([JSON.stringify({chats,library:store.get('muz_library',[]),assistants:store.get('muz_assistants',[]),projects:store.get('muz_projects',[]),settings:store.get('muz_settings',{})},null,2)],{type:'application/json'}));
-      $('stDelChats').onclick=()=>{if(confirm('Saari chats delete kar dein?')){chats=[];activeId=null;saveChats();renderHistory();renderMessages();alert('Chats delete ho gayi.');tabs.data();}};
-      $('stDelAll').onclick=()=>{if(confirm('Saara data (chats, library, projects, settings) delete kar dein?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();alert('Saara data delete ho gaya.');tabs.data();}};
+      $('stDelChats').onclick=()=>{if(confirm('Delete all chats?')){chats=[];activeId=null;saveChats();renderHistory();renderMessages();alert('Chats deleted.');tabs.data();}};
+      $('stDelAll').onclick=()=>{if(confirm('Delete all data (chats, library, projects, and settings)?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();alert('All data deleted.');tabs.data();}};
     },
     security(){
       body.innerHTML=`<h3 class="ph3">Security</h3>
-        <p class="note">Sach: abhi account/password wala system nahi hai, is liye password change ya login sessions server par nahi hain. Data sirf isi browser mein hai — phone kisi aur ko do to wo chats dekh sakta hai.</p>
-        <div class="plist"><div class="prow"><div class="grow"><strong>Is device ka session</strong>
+        <p class="note">Please note: there is currently no account or password system, so password changes and login sessions are not stored on a server. Data exists only in this browser — anyone using this device can view the chats.</p>
+        <div class="plist"><div class="prow"><div class="grow"><strong>This device session</strong>
         <small>${esc(navigator.platform||'')} · ${esc(navigator.language)} · Online: ${navigator.onLine?'✅':'❌'}</small></div>
-        <button class="pbtn small" id="stLogout">Data Saaf Karo</button></div></div>
-        <p class="note">API key server par mehfooz hai, website ke code mein nazar nahi aati.</p>`;
-      $('stLogout').onclick=()=>{if(confirm('Is browser se saara MUZAMMIL AI data saaf kar dein?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();alert('Data saaf ho gaya.');}};
+        <button class="pbtn small" id="stLogout">Clear Data</button></div></div>
+        <p class="note">The API key is stored securely on the server and never appears in the website code.</p>`;
+      $('stLogout').onclick=()=>{if(confirm('Clear all MUZAMMIL AI data from this browser?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();alert('Data cleared.');}};
     },
     notif(){
       const s=store.get('muz_settings',{});
       body.innerHTML=`<h3 class="ph3">Notifications</h3>
-        <label class="check"><input type="checkbox" id="ntPush" ${s.notifPush?'checked':''}> Push notifications (is browser mein)</label>
+        <label class="check"><input type="checkbox" id="ntPush" ${s.notifPush?'checked':''}> Push notifications (in this browser)</label>
         <label class="check"><input type="checkbox" id="ntTask" ${s.notifTask?'checked':''}> Task notifications</label>
-        <label class="check"><input type="checkbox" id="ntEmail" ${s.notifEmail?'checked':''}> Email notifications (account banne par chalegi, abhi sirf setting save hoti hai)</label>
-        <div class="row wrap"><button class="pbtn" id="stNotif">🔔 Ijazat Do + Test</button>
+        <label class="check"><input type="checkbox" id="ntEmail" ${s.notifEmail?'checked':''}> Email notifications (available once accounts exist; for now only the setting is saved)</label>
+        <div class="row wrap"><button class="pbtn" id="stNotif">🔔 Allow & Test</button>
         <button class="pbtn primary" id="ntSave">💾 Save</button></div>
-        <p class="note">Ijazat ki haalat: ${'Notification' in window?Notification.permission:'is browser mein nahi hai'}</p>`;
-      $('stNotif').onclick=async()=>{if(!('Notification' in window)){alert('Is browser mein notifications nahi hain.');return;}
-        const p=await Notification.requestPermission();alert(p==='granted'?'Notifications ON ho gayi.':'Ijazat nahi mili: '+p);
-        if(p==='granted')new Notification('MUZAMMIL AI',{body:'Notifications chalu ho gayi hain.'});tabs.notif();};
-      $('ntSave').onclick=()=>{save({notifPush:$('ntPush').checked,notifTask:$('ntTask').checked,notifEmail:$('ntEmail').checked});alert('Notification settings save ho gayi.');};
+        <p class="note">Permission status: ${'Notification' in window?Notification.permission:'not supported in this browser'}</p>`;
+      $('stNotif').onclick=async()=>{if(!('Notification' in window)){alert('Notifications are not supported in this browser.');return;}
+        const p=await Notification.requestPermission();alert(p==='granted'?'Notifications are on.':'Permission not granted: '+p);
+        if(p==='granted')new Notification('MUZAMMIL AI',{body:'Notifications are now enabled.'});tabs.notif();};
+      $('ntSave').onclick=()=>{save({notifPush:$('ntPush').checked,notifTask:$('ntTask').checked,notifEmail:$('ntEmail').checked});alert('Notification settings saved.');};
     },
   };
   $('stTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
@@ -1215,8 +1216,8 @@ async function aiText(prompt){
 }
 function useImageInChat(url,prompt){
   openPage('home');
-  fetch(url).then(r=>r.blob()).then(blob=>{const fr=new FileReader();fr.onload=()=>{attachedImage=String(fr.result);els.preview.innerHTML='<img alt="Photo" src="'+attachedImage+'">';els.preview.classList.remove('hidden');els.input.value='Is tasveer ke baare mein batao: '+(prompt||'');autoGrow();els.input.focus();};fr.readAsDataURL(blob);})
-  .catch(()=>{els.input.value='Is tasveer ko dekho: '+url;autoGrow();});
+  fetch(url).then(r=>r.blob()).then(blob=>{const fr=new FileReader();fr.onload=()=>{attachedImage=String(fr.result);els.preview.innerHTML='<img alt="Photo" src="'+attachedImage+'">';els.preview.classList.remove('hidden');els.input.value='Tell me about this image: '+(prompt||'');autoGrow();els.input.focus();};fr.readAsDataURL(blob);})
+  .catch(()=>{els.input.value='Look at this image: '+url;autoGrow();});
 }
 
 /* Images deepen */
@@ -1224,22 +1225,22 @@ const _pageImages=pageImages;
 pageImages=function(){_pageImages();
   const card=panel.querySelector('.pgrid .pcard');
   const extra=document.createElement('div');
-  extra.innerHTML=`<label>Negative prompt (ye na aaye)</label><input id="imgNeg" class="pinput" placeholder="Misal: blurry, extra fingers, text">
-  <label class="check"><input type="checkbox" id="imgSeedLock"> Seed lock (wahi style dobara)</label>
+  extra.innerHTML=`<label>Negative prompt (things to avoid)</label><input id="imgNeg" class="pinput" placeholder="Example: blurry, extra fingers, text">
+  <label class="check"><input type="checkbox" id="imgSeedLock"> Seed lock (reuse the same style)</label>
   <label>Seed number</label><input id="imgSeed" class="pinput" type="number" value="${Math.floor(Math.random()*999999)}">
-  <div class="row wrap"><button class="pbtn" id="imgEnhance">✨ Prompt Behtar Karo (AI)</button>
+  <div class="row wrap"><button class="pbtn" id="imgEnhance">✨ Improve Prompt (AI)</button>
   <button class="pbtn" id="imgCopyPrompt">📋 Prompt Copy</button></div><p class="note" id="imgStatus"></p>`;
   card.appendChild(extra);
-  $('imgCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($('imgPrompt').value).catch(()=>{});alert('Prompt copy ho gaya.');};
-  $('imgEnhance').onclick=async()=>{const p=$('imgPrompt').value.trim();if(!p){alert('Pehle prompt likho.');return;}
-    $('imgEnhance').textContent='⏳ Behtar ho raha hai...';
+  $('imgCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($('imgPrompt').value).catch(()=>{});alert('Prompt copied.');};
+  $('imgEnhance').onclick=async()=>{const p=$('imgPrompt').value.trim();if(!p){alert('Please enter a prompt first.');return;}
+    $('imgEnhance').textContent='⏳ Improving...';
     try{const out=await aiText('Improve this image generation prompt. Reply with only the improved English prompt, detailed, no explanation:\n'+p);
-      if(out)$('imgPrompt').value=out;}catch{alert('Prompt behtar nahi hua, internet check karo.');}
-    $('imgEnhance').textContent='✨ Prompt Behtar Karo (AI)';};
+      if(out)$('imgPrompt').value=out;}catch{alert('The prompt could not be improved. Check your connection.');}
+    $('imgEnhance').textContent='✨ Improve Prompt (AI)';};
   const fixImg=(img)=>{
     if(img.dataset.p3)return;img.dataset.p3='1';
-    img.addEventListener('load',()=>{const s=$('imgStatus');if(s)s.textContent='✅ Tasveer tayyar hai.';});
-    img.addEventListener('error',()=>{const s=$('imgStatus');if(s){s.innerHTML='❌ Tasveer load nahi hui. ';p3btn(s,'↻ Retry',()=>$('imgGen').click());}});
+    img.addEventListener('load',()=>{const s=$('imgStatus');if(s)s.textContent='✅ Your image is ready.';});
+    img.addEventListener('error',()=>{const s=$('imgStatus');if(s){s.innerHTML='❌ The image failed to load. ';p3btn(s,'↻ Retry',()=>$('imgGen').click());}});
     try{const u=new URL(img.src);
       if($('imgSeedLock')&&$('imgSeedLock').checked)u.searchParams.set('seed',$('imgSeed').value||'1');
       const neg=$('imgNeg')?$('imgNeg').value.trim():'';
@@ -1254,9 +1255,9 @@ pageImages=function(){_pageImages();
     const row=document.createElement('div');row.className='row wrap';fig.appendChild(row);
     const hist=store.get('muz_images',[]);const item=hist.find(i=>i.url===img.src)||hist[idx]||{};
     p3btn(row,'⬇',async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(img.src)).blob());}catch{window.open(img.src,'_blank');}});
-    p3btn(row,'📋 Prompt',async()=>{await navigator.clipboard.writeText(item.prompt||'').catch(()=>{});alert('Prompt copy ho gaya.');});
-    p3btn(row,'💬 Chat mein',()=>useImageInChat(img.src,item.prompt));
-    p3btn(row,'🗑',()=>{if(confirm('History se delete kar dein?')){store.set('muz_images',store.get('muz_images',[]).filter(i=>i.url!==img.src));fig.remove();}});
+    p3btn(row,'📋 Prompt',async()=>{await navigator.clipboard.writeText(item.prompt||'').catch(()=>{});alert('Prompt copied.');});
+    p3btn(row,'💬 Use in Chat',()=>useImageInChat(img.src,item.prompt));
+    p3btn(row,'🗑',()=>{if(confirm('Delete this from history?')){store.set('muz_images',store.get('muz_images',[]).filter(i=>i.url!==img.src));fig.remove();}});
   });};
   new MutationObserver(()=>{panel.querySelectorAll('#imgResult img').forEach(fixImg);decorateHist();})
     .observe(panel,{childList:true,subtree:true});
@@ -1269,7 +1270,7 @@ pageLibrary=function(){_pageLibrary();
   const bytes=Object.keys(localStorage).reduce((n,k)=>n+(localStorage.getItem(k)||'').length*2,0);
   const mb=(bytes/1048576).toFixed(2),pct=Math.min(100,Math.round(bytes/5242880*100));
   const bar=p3card(`<h3 class="ph3">Storage</h3><div class="storage-bar"><div style="width:${pct}%"></div></div>
-    <p class="note">${mb} MB istemal (browser limit takreeban 5 MB) — ${pct}%</p>
+    <p class="note">${mb} MB used (browser limit is about 5 MB) — ${pct}%</p>
     <div class="row wrap"><button class="pbtn" id="libBulkDel">🗑 Selected Delete</button>
     <button class="pbtn" id="libView">▦ Grid / List</button></div>`);
   panel.insertBefore(bar,panel.children[2]||null);
@@ -1278,8 +1279,8 @@ pageLibrary=function(){_pageLibrary();
     const list=$('libList');[...list.children].sort((a,b)=>(Number(b.dataset.size)||0)-(Number(a.dataset.size)||0)).forEach(n=>list.appendChild(n));});
   $('libView').onclick=()=>$('libList').classList.toggle('lib-grid');
   $('libBulkDel').onclick=()=>{const ids=[...panel.querySelectorAll('.lib-check:checked')].map(c=>c.dataset.id);
-    if(!ids.length){alert('Pehle files select karo (checkbox).');return;}
-    if(confirm(ids.length+' files delete kar dein?')){store.set('muz_library',store.get('muz_library',[]).filter(i=>!ids.includes(i.id)));pageLibrary();}};
+    if(!ids.length){alert('Select files first using the checkboxes.');return;}
+    if(confirm(ids.length+' files? Delete them?')){store.set('muz_library',store.get('muz_library',[]).filter(i=>!ids.includes(i.id)));pageLibrary();}};
   const decorate=()=>{const lib=store.get('muz_library',[]);
     panel.querySelectorAll('#libList .prow').forEach((row,idx)=>{
       if(row.dataset.p3)return;row.dataset.p3='1';
@@ -1291,7 +1292,7 @@ pageLibrary=function(){_pageLibrary();
       p3btn(row,'⧉ Copy',()=>{const l=store.get('muz_library',[]);l.unshift({...item,id:uid(),name:item.name+' Copy',date:Date.now()});store.set('muz_library',l);pageLibrary();});
       p3btn(row,'💬 Chat',()=>{openPage('home');
         if(item.type==='image'&&(item.dataUrl||item.url)){useImageInChat(item.url||item.dataUrl,item.name);}
-        else{els.input.value='Is file par kaam karo:\n\n'+String(item.content||item.name).slice(0,3000);autoGrow();els.input.focus();}});
+        else{els.input.value='Work on this file:\n\n'+String(item.content||item.name).slice(0,3000);autoGrow();els.input.focus();}});
     });};
   new MutationObserver(decorate).observe($('libList'),{childList:true});
   decorate();
@@ -1306,8 +1307,8 @@ pageCustomize=function(){_pageCustomize();
   $('asExport').onclick=()=>download('muzammil-assistants.json',new Blob([JSON.stringify(store.get('muz_assistants',[]),null,2)],{type:'application/json'}));
   $('asImport').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const arr=JSON.parse(t);
     if(!Array.isArray(arr))throw 0;const l=store.get('muz_assistants',[]);
-    arr.forEach(a=>{if(a&&a.name)l.push({...a,id:uid()});});store.set('muz_assistants',l);alert('Assistants import ho gaye.');pageCustomize();}
-    catch{alert('Ye sahi assistants file nahi hai.');}});};
+    arr.forEach(a=>{if(a&&a.name)l.push({...a,id:uid()});});store.set('muz_assistants',l);alert('Assistants imported.');pageCustomize();}
+    catch{alert('This is not a valid assistants file.');}});};
   const decorate=()=>{panel.querySelectorAll('#asList .prow').forEach(row=>{
     if(row.dataset.p3)return;row.dataset.p3='1';
     const name=(row.querySelector('strong')||{}).textContent||'?';
@@ -1317,7 +1318,7 @@ pageCustomize=function(){_pageCustomize();
     row.insertBefore(av,row.firstChild);
     p3btn(row,'🧪 Test',()=>{const a=store.get('muz_assistants',[]).find(x=>name.startsWith(x.name));
       if(a)localStorage.setItem('muz_active_assistant',a.id);
-      openPage('home');activeId=null;renderMessages();els.input.value='Assalam-o-Alaikum, apna taaruf karao aur batao tum kya kar sakte ho.';autoGrow();els.input.focus();});
+      openPage('home');activeId=null;renderMessages();els.input.value='Hello, please introduce yourself and tell me what you can do.';autoGrow();els.input.focus();});
   });};
   new MutationObserver(decorate).observe($('asList'),{childList:true});decorate();
 };
@@ -1338,9 +1339,9 @@ pageProjects=function(){_pageProjects();
       const lab=document.createElement('label');lab.className='pbtn small';lab.textContent='⬆ File';
       const inp=document.createElement('input');inp.type='file';inp.hidden=true;lab.appendChild(inp);row.appendChild(lab);
       inp.onchange=()=>{const f=inp.files[0];if(!f)return;
-        if(f.size>2500000){alert('File bohat bari hai (2.5MB limit).');return;}
+        if(f.size>2500000){alert('This file is too large (2.5 MB limit).');return;}
         const r=new FileReader();r.onload=()=>{window.addToLibrary({name:f.name,type:f.type.startsWith('image/')?'image':'document',dataUrl:String(r.result),projectId:p.id});
-          alert('File project "'+p.name+'" ke saath Library mein save ho gayi.');pageProjects();};r.readAsDataURL(f);};
+          alert('File project "'+p.name+'" ke saath Saved to your Library.');pageProjects();};r.readAsDataURL(f);};
     });};
   new MutationObserver(decorate).observe($('prList'),{childList:true});decorate();
 };
@@ -1351,26 +1352,26 @@ pageRemote=function(){_pageRemote();
   const card=panel.querySelector('.pgrid .pcard');
   const extra=document.createElement('div');
   extra.innerHTML=`<label>Task Templates</label><select id="agTemplate" class="pinput">
-    <option value="">Template chuno...</option>
-    <option>7 din ka marketing plan banao mere karobar ke liye, rozana ke kaam ke saath</option>
-    <option>Ek professional business proposal likho, qeemat aur faide ke saath</option>
-    <option>30 din ka study plan banao, rozana 1 ghanta</option>
-    <option>Social media ke liye 10 post ideas do captions ke saath</option>
-    <option>Meri website ke liye homepage ka text likho</option></select>
-    <label>Schedule note (yaad dehani ke liye waqt likho)</label>
-    <div class="row"><input id="agWhen" type="datetime-local" class="pinput grow"><button class="pbtn" id="agSched">⏰ Note Save</button></div>
+    <option value="">Choose a template...</option>
+    <option>Create a 7-day marketing plan for my business, with daily tasks</option>
+    <option>Write a professional business proposal with pricing and benefits</option>
+    <option>Create a 30-day study plan, 1 hour a day</option>
+    <option>Give me 10 social media post ideas with captions</option>
+    <option>Write homepage copy for my website</option></select>
+    <label>Schedule note (enter a reminder time)</label>
+    <div class="row"><input id="agWhen" type="datetime-local" class="pinput grow"><button class="pbtn" id="agSched">⏰ Save Note</button></div>
     <p class="note" id="agSchedNote">${esc(localStorage.getItem('muz_agent_schedule')||'')}</p>
-    <p class="note">Note: Schedule sirf yaad dehani hai — browser band ho to task khud nahi chalega, asal background service connect nahi hai.</p>`;
+    <p class="note">Note: scheduling is only a reminder — if the browser is closed, the task will not run automatically, as no background service is connected.</p>`;
   card.appendChild(extra);
   $('agTemplate').onchange=()=>{if($('agTemplate').value)$('agTask').value=$('agTemplate').value;};
-  $('agSched').onclick=()=>{const v=$('agWhen').value;if(!v){alert('Waqt chuno.');return;}
+  $('agSched').onclick=()=>{const v=$('agWhen').value;if(!v){alert('Please choose a time.');return;}
     const note='⏰ Agla task: '+$('agTask').value.slice(0,60)+' — '+new Date(v).toLocaleString();
     localStorage.setItem('muz_agent_schedule',note);$('agSchedNote').textContent=note;};
   const decorate=()=>{const tasks=store.get('muz_agent_tasks',[]);
     panel.querySelectorAll('#agList .prow').forEach((row,idx)=>{
       if(row.dataset.p3)return;row.dataset.p3='1';
       const t=tasks[idx];if(!t||!t.result)return;
-      p3btn(row,'📚 Library',()=>{window.addToLibrary({name:'Agent: '+t.title.slice(0,40),type:'document',content:t.result});alert('Result Library mein save ho gaya.');});
+      p3btn(row,'📚 Library',()=>{window.addToLibrary({name:'Agent: '+t.title.slice(0,40),type:'document',content:t.result});alert('Result Saved to your Library.');});
       p3btn(row,'📄 Document',()=>{localStorage.setItem('muz_doc_draft',JSON.stringify({title:t.title,body:t.result}));openPage('documents');});
     });};
   new MutationObserver(decorate).observe($('agList'),{childList:true});decorate();
@@ -1380,7 +1381,7 @@ pageRemote=function(){_pageRemote();
 const _pageExplore=pageExplore;
 pageExplore=function(){_pageExplore();
   const recent=store.get('muz_recent_assistants',[]);
-  if(recent.length){const bar=p3card('<h3 class="ph3">🕐 Haal mein istemal hue</h3><p class="note">'+recent.map(esc).join(' · ')+'</p>');
+  if(recent.length){const bar=p3card('<h3 class="ph3">🕐 Recently Used</h3><p class="note">'+recent.map(esc).join(' · ')+'</p>');
     panel.insertBefore(bar,panel.children[2]||null);}
   const decorate=()=>{panel.querySelectorAll('#exGrid .card').forEach(cardEl=>{
     if(cardEl.dataset.p3)return;cardEl.dataset.p3='1';
@@ -1390,7 +1391,7 @@ pageExplore=function(){_pageExplore();
       const m=document.createElement('div');m.className='modal-back';
       m.innerHTML=`<div class="modal-box"><h3>${esc(name)}</h3><p>${esc(desc)}</p>
       <p class="note">Ye assistant chat mein khaas instructions ke saath jawab deta hai. Start karne ke liye card par "Chat Shuru" dabao.</p>
-      <button class="pbtn primary">Band Karo</button></div>`;
+      <button class="pbtn primary">Close</button></div>`;
       m.querySelector('button').onclick=()=>m.remove();m.onclick=ev=>{if(ev.target===m)m.remove();};
       document.body.appendChild(m);});
     cardEl.addEventListener('click',()=>{const r=store.get('muz_recent_assistants',[]).filter(x=>x!==name);
@@ -1404,16 +1405,16 @@ const _pageVoice=pageVoice;
 pageVoice=function(){_pageVoice();
   const rate=localStorage.getItem('muz_voice_rate')||'0.95';
   const pitch=localStorage.getItem('muz_voice_pitch')||'1';
-  const bar=p3card(`<h3 class="ph3">Awaz ki Setting</h3>
-    <label>Bolne ki raftaar (Rate): <span id="vRateVal">${rate}</span></label>
+  const bar=p3card(`<h3 class="ph3">Voice Settings</h3>
+    <label>Speaking rate: <span id="vRateVal">${rate}</span></label>
     <input type="range" id="vRate" min="0.6" max="1.4" step="0.05" value="${rate}" class="pinput">
-    <label>Awaz ki unchai (Pitch): <span id="vPitchVal">${pitch}</span></label>
+    <label>Voice pitch: <span id="vPitchVal">${pitch}</span></label>
     <input type="range" id="vPitch" min="0.6" max="1.4" step="0.05" value="${pitch}" class="pinput">
-    <div class="row wrap"><button class="pbtn" id="vTranscript">⬇ Baat-cheet (Transcript) Download</button></div>`);
+    <div class="row wrap"><button class="pbtn" id="vTranscript">⬇ Download Transcript</button></div>`);
   $('vRate').oninput=()=>{localStorage.setItem('muz_voice_rate',$('vRate').value);$('vRateVal').textContent=$('vRate').value;};
   $('vPitch').oninput=()=>{localStorage.setItem('muz_voice_pitch',$('vPitch').value);$('vPitchVal').textContent=$('vPitch').value;};
   $('vTranscript').onclick=()=>{const text=chats.map(c=>'# '+c.title+'\n'+c.messages.map(m=>(m.role==='user'?'You: ':'MUZAMMIL AI: ')+m.content).join('\n')).join('\n\n');
-    download('muzammil-ai-transcript.txt',new Blob([text||'Koi baat-cheet nahi hai.'],{type:'text/plain'}));};
+    download('muzammil-ai-transcript.txt',new Blob([text||'No conversations yet.'],{type:'text/plain'}));};
 };
 
 /* Documents deepen */
@@ -1421,30 +1422,30 @@ const _pageDocuments=pageDocuments;
 pageDocuments=function(){_pageDocuments();
   const draft=store.get('muz_doc_draft',null);
   if(draft&&draft.body&&!$('docBody').value){$('docTitle').value=draft.title||'';$('docBody').value=draft.body;}
-  const bar=p3card(`<h3 class="ph3">Templates aur Tools</h3>
+  const bar=p3card(`<h3 class="ph3">Templates & Tools</h3>
     <label>Template</label><select id="docTemplate" class="pinput">
-      <option value="">Template chuno...</option><option value="letter">✉️ Khat (Letter)</option>
+      <option value="">Choose a template...</option><option value="letter">✉️ Letter</option>
       <option value="report">📊 Report</option><option value="resume">👤 Resume / CV</option></select>
-    <p class="note" id="docWords">0 alfaaz</p>
-    <label>Table builder — har line: Naam, Qeemat, Tafseel</label>
-    <textarea id="docTable" rows="3" placeholder="Product A, 500, Achi quality"></textarea>
-    <div class="row wrap"><button class="pbtn" id="docTableAdd">➕ Table Document mein Daalo</button>
+    <p class="note" id="docWords">0 words</p>
+    <label>Table builder — one row per line: Name, Price, Details</label>
+    <textarea id="docTable" rows="3" placeholder="Product A, 500, High quality"></textarea>
+    <div class="row wrap"><button class="pbtn" id="docTableAdd">➕ Insert Table into Document</button>
     <button class="pbtn" id="docSlides">⬇ Slides (Presentation HTML)</button></div>
-    <p class="note">Draft khud save hota hai — page band karke wapas aao to wahi milega.</p>`);
+    <p class="note">Your draft saves automatically — close the page and it will be here when you return.</p>`);
   const TEMPLATES={
-    letter:'Assalam-o-Alaikum,\n\nUmeed hai aap khairiyat se honge. Main ye khat is liye likh raha hoon ke...\n\n[Apni baat yahan likho]\n\nShukriya.\n\nAap ka khair khwah,\n[Naam]',
-    report:'Report ka Unwan\n\n1. Taaruf\n[Masla / mawzu yahan likho]\n\n2. Tafseel\n[Ahem nukaat]\n\n3. Nateeja\n[Khulasa aur tajweez]',
-    resume:'[Naam]\n[Phone] · [Email] · [Sheher]\n\nTAARUF\n[2 line apne baare mein]\n\nTAJURBA\n- [Kaam] — [Company] ([Saal])\n\nTALEEM\n- [Degree] — [Idara]\n\nSKILLS\n- [Skill 1], [Skill 2]'};
+    letter:'Dear Sir/Madam,\n\nI hope you are well. I am writing to...\n\n[Write your message here]\n\nThank you.\n\nKind regards,\n[Your Name]',
+    report:'Report Title\n\n1. Introduction\n[Describe the issue or topic here]\n\n2. Details\n[Key points]\n\n3. Conclusion\n[Summary and recommendations]',
+    resume:'[Your Name]\n[Phone] · [Email] · [City]\n\nPROFILE\n[Two lines about yourself]\n\nEXPERIENCE\n- [Role] — [Company] ([Year])\n\nEDUCATION\n- [Degree] — [Institution]\n\nSKILLS\n- [Skill 1], [Skill 2]'};
   $('docTemplate').onchange=()=>{const t=TEMPLATES[$('docTemplate').value];if(t){$('docBody').value=t;saveDraft();}};
-  const count=()=>{const w=$('docBody').value.trim();$('docWords').textContent=(w?w.split(/\s+/).length:0)+' alfaaz · '+$('docBody').value.length+' haroof';};
+  const count=()=>{const w=$('docBody').value.trim();$('docWords').textContent=(w?w.split(/\s+/).length:0)+' words · '+$('docBody').value.length+' characters';};
   const saveDraft=()=>{store.set('muz_doc_draft',{title:$('docTitle').value,body:$('docBody').value});count();};
   $('docBody').addEventListener('input',saveDraft);$('docTitle').addEventListener('input',saveDraft);count();
   $('docTableAdd').onclick=()=>{const rows=$('docTable').value.trim().split('\n').filter(Boolean);
-    if(!rows.length){alert('Table ki lines likho.');return;}
+    if(!rows.length){alert('Please enter table rows.');return;}
     const cells=rows.map(r=>r.split(',').map(c=>c.trim()));
     const head=cells[0];const md='| '+head.join(' | ')+' |\n| '+head.map(()=>'---').join(' | ')+' |\n'+
       cells.slice(1).map(r=>'| '+r.join(' | ')+' |').join('\n');
-    $('docBody').value=($('docBody').value+'\n\n'+md).trim();saveDraft();alert('Table document mein lag gaya.');};
+    $('docBody').value=($('docBody').value+'\n\n'+md).trim();saveDraft();alert('Table inserted into the document.');};
   $('docSlides').onclick=()=>{const title=$('docTitle').value.trim()||'Presentation';
     const parts=$('docBody').value.split(/\n\s*\n/).filter(Boolean);
     const slides=parts.map((p,i)=>`<section class="slide"><h2>${i===0?esc(title):'Slide '+(i+1)}</h2><p>${esc(p).replace(/\n/g,'<br>')}</p></section>`).join('');
@@ -1456,18 +1457,18 @@ pageDocuments=function(){_pageDocuments();
 const _pageSettings=pageSettings;
 pageSettings=function(){_pageSettings();
   const msgs=chats.reduce((n,c)=>n+c.messages.length,0);
-  const bar=p3card(`<h3 class="ph3">📊 Istemal (Usage)</h3>
-    <p class="note">${chats.length} chats · ${msgs} messages · ${store.get('muz_images',[]).length} tasveerein · ${store.get('muz_library',[]).length} library files · ${store.get('muz_projects',[]).length} projects · ${store.get('muz_assistants',[]).length} assistants</p>
+  const bar=p3card(`<h3 class="ph3">📊 Usage</h3>
+    <p class="note">${chats.length} chats · ${msgs} messages · ${store.get('muz_images',[]).length} images · ${store.get('muz_library',[]).length} library files · ${store.get('muz_projects',[]).length} projects · ${store.get('muz_assistants',[]).length} assistants</p>
     <h3 class="ph3">⌨️ Keyboard Shortcuts</h3>
-    <p class="note">Ctrl+K — Nayi Chat · Ctrl+/ — Chat Search · Enter — Bhejo · Shift+Enter — Nayi line</p>
+    <p class="note">Ctrl+K — New Chat · Ctrl+/ — Search Chats · Enter — Send · Shift+Enter — New Line</p>
     <h3 class="ph3">Reset</h3><div class="row wrap">
     <button class="pbtn" id="stResetSettings">Settings Reset</button>
     <button class="pbtn" id="stResetAssistants">Assistants Reset</button>
     <button class="pbtn" id="stResetProjects">Projects Reset</button></div>`);
   panel.insertBefore(bar,panel.children[2]||null);
-  $('stResetSettings').onclick=()=>{if(confirm('Sirf settings reset kar dein?')){localStorage.removeItem('muz_settings');alert('Settings reset ho gayi.');pageSettings();}};
-  $('stResetAssistants').onclick=()=>{if(confirm('Saare custom assistants delete kar dein?')){localStorage.removeItem('muz_assistants');localStorage.removeItem('muz_active_assistant');alert('Assistants reset ho gaye.');}};
-  $('stResetProjects').onclick=()=>{if(confirm('Saare projects delete kar dein? Chats rahengi.')){localStorage.removeItem('muz_projects');alert('Projects reset ho gaye.');}};
+  $('stResetSettings').onclick=()=>{if(confirm('Reset settings only?')){localStorage.removeItem('muz_settings');alert('Settings reset.');pageSettings();}};
+  $('stResetAssistants').onclick=()=>{if(confirm('Delete all custom assistants?')){localStorage.removeItem('muz_assistants');localStorage.removeItem('muz_active_assistant');alert('Assistants reset.');}};
+  $('stResetProjects').onclick=()=>{if(confirm('Delete all projects? Your chats will be kept.')){localStorage.removeItem('muz_projects');alert('Projects reset.');}};
 };
 document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPage('home');activeId=null;renderMessages();renderHistory();els.input.focus();}
@@ -1478,76 +1479,76 @@ document.addEventListener('keydown',e=>{
 /* ---------- Phase 4: Complete Images Studio ---------- */
 pageImages=function(){
   const STYLES=['Realistic Photography','Cinematic','3D','Anime','Cartoon','Digital Art','Illustration','Professional Portrait','Islamic Design','Product Photography','Logo Design','Poster Design','YouTube Thumbnail','Social Media Graphic','Profile Picture','Artistic Painting'];
-  const EDITS=['Background Change','Background Removal','Object Removal','Object Addition','Face-preserving Edit','Clothing Change','Color Correction','Enhancement','Lighting Adjustment','Photo Restoration','Upscale (bari tasveer)','Expand Image','Replace Sky','Blur Background','Crop (center square)'];
+  const EDITS=['Background Change','Background Removal','Object Removal','Object Addition','Face-preserving Edit','Clothing Change','Color Correction','Enhancement','Lighting Adjustment','Photo Restoration','Upscale (larger image)','Expand Image','Replace Sky','Blur Background','Crop (center square)'];
   let refs=store.get('muz_refs',[]); // {id,name,dataUrl,type}
   let editOriginal='', editResult='', current=null, aborter=null, timer=null;
-  panel.innerHTML=head('🖼️ Images Studio','Tasveer banao, edit karo, variations, history — sab ek jagah. Provider: Pollinations (free).')+`
+  panel.innerHTML=head('🖼️ Images Studio','Create images, edit them, make variations, and view history — all in one place. Provider: Pollinations (free).')+`
   <div class="tabs img-tabs" id="imgTabs">
     <button data-tab="create" class="active">✨ Create</button><button data-tab="edit">✏️ Edit</button>
     <button data-tab="variations">🔀 Variations</button><button data-tab="history">🕘 History</button>
     <button data-tab="mine">🖼️ My Images</button><button data-tab="reference">📌 Reference</button>
   </div>
-  <div class="row wrap" style="margin:10px 0"><button class="pbtn primary big" id="imQuickUpload">📷 Apni Picture Upload Karo (Background Change / Edit)</button></div>
+  <div class="row wrap" style="margin:10px 0"><button class="pbtn primary big" id="imQuickUpload">📷 Upload Your Picture (Change Background / Edit)</button></div>
   <div class="img-layout">
    <div class="pcard img-controls">
     <section data-sec="create variations">
-      <label>Tasveer ki tafseel (prompt)</label>
-      <textarea id="imPrompt" rows="3" placeholder="Misal: paharon mein sunset, ek chhota sa ghar, golden light"></textarea>
-      <div class="row wrap"><button class="pbtn small" id="imEnhance">✨ Prompt Behtar Karo (AI)</button>
+      <label>Image description (prompt)</label>
+      <textarea id="imPrompt" rows="3" placeholder="Example: sunset in the mountains, a small house, golden light"></textarea>
+      <div class="row wrap"><button class="pbtn small" id="imEnhance">✨ Improve Prompt (AI)</button>
       <button class="pbtn small" id="imCopyPrompt">📋 Prompt Copy</button></div>
-      <label>Negative prompt (ye na aaye)</label><input id="imNeg" class="pinput" placeholder="blurry, extra fingers, watermark">
+      <label>Negative prompt (things to avoid)</label><input id="imNeg" class="pinput" placeholder="blurry, extra fingers, watermark">
       <label>Image Model</label><select id="imModel" class="pinput">
-        <option value="flux">Flux — behtareen quality (Pollinations)</option>
-        <option value="turbo">Turbo — tez (Pollinations)</option></select>
+        <option value="flux">Flux — best quality (Pollinations)</option>
+        <option value="turbo">Turbo — fast (Pollinations)</option></select>
       <label>Style</label><select id="imStyle" class="pinput">${STYLES.map(s=>`<option>${s}</option>`).join('')}</select>
       <label>Aspect Ratio</label><select id="imRatio" class="pinput">
         <option value="1024x1024">1:1 Square</option><option value="1280x720">16:9 Wide</option>
         <option value="720x1280">9:16 Mobile</option><option value="1024x768">4:3</option><option value="768x1024">3:4 Portrait</option></select>
       <label>Quality / Resolution</label><select id="imQuality" class="pinput">
-        <option value="0.75">Standard (tez)</option><option value="1" selected>High</option>
-        <option value="1.5">Very High</option><option value="2">4K-ish (bara, slow ho sakta hai)</option></select>
-      <label>Kitni tasveerein</label><select id="imCount" class="pinput"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        <option value="0.75">Standard (fast)</option><option value="1" selected>High</option>
+        <option value="1.5">Very High</option><option value="2">4K-like (large, may be slower)</option></select>
+      <label>Number of images</label><select id="imCount" class="pinput"><option>1</option><option>2</option><option>3</option><option>4</option></select>
       <label>Seed number</label><input id="imSeed" class="pinput" type="number" value="${Math.floor(Math.random()*999999)}">
-      <label class="check"><input type="checkbox" id="imSeedLock"> Seed lock (wahi andaz dobara)</label>
+      <label class="check"><input type="checkbox" id="imSeedLock"> Seed lock (reuse the same look)</label>
       <label>Reference strength: <span id="imRefStrVal">50</span>%</label>
       <input type="range" id="imRefStr" min="0" max="100" value="50" class="pinput">
       <label>Style strength: <span id="imStyleStrVal">70</span>%</label>
       <input type="range" id="imStyleStr" min="0" max="100" value="70" class="pinput">
       <div data-sec="variations" class="hidden">
-        <label class="check"><input type="checkbox" id="imKeepSubject" checked> Main subject wahi rakho</label>
-        <label class="check"><input type="checkbox" id="imKeepFace" checked> Chehra wahi rakho</label>
-        <label class="check"><input type="checkbox" id="imKeepComp" checked> Composition wahi rakho</label>
+        <label class="check"><input type="checkbox" id="imKeepSubject" checked> Keep the main subject</label>
+        <label class="check"><input type="checkbox" id="imKeepFace" checked> Keep the same face</label>
+        <label class="check"><input type="checkbox" id="imKeepComp" checked> Keep the composition</label>
       </div>
       <p class="note" id="imRefNote"></p>
       <div class="row wrap">
-        <button class="pbtn primary big" id="imGen">✨ Tasveer Banao</button>
+        <button class="pbtn primary big" id="imGen">✨ Create Image</button>
         <button class="pbtn big hidden" id="imCancel">⏹ Cancel</button>
       </div>
       <div class="gen-progress hidden" id="imProgress"><div class="gen-bar"></div></div>
       <p class="note" id="imStatus"></p>
     </section>
     <section data-sec="edit" class="hidden">
-      <label>Apni picture upload karo — background change/edit ke liye</label>
-      <label class="pbtn primary big" style="display:block;text-align:center;cursor:pointer">📷 PICTURE UPLOAD KARO<input type="file" id="imEditFile" accept="image/*" hidden></label>
+      <label>Upload your picture to change its background or edit it</label>
+      <label class="pbtn primary big" style="display:block;text-align:center;cursor:pointer">📷 UPLOAD PICTURE<input type="file" id="imEditFile" accept="image/*" hidden></label>
       <label>Edit option</label><select id="imEditOpt" class="pinput">${EDITS.map(s=>`<option>${s}</option>`).join('')}</select>
-      <label>Edit ki tafseel (prompt)</label>
-      <textarea id="imEditPrompt" rows="2" placeholder="Misal: background mein beach laga do, chehra wahi rakho"></textarea>
+      <label>Edit description (prompt)</label>
+      <textarea id="imEditPrompt" rows="2" placeholder="Example: put a beach in the background, keep the same face"></textarea>
       <div class="row wrap">
-        <button class="pbtn primary big" id="imEditAI">🤖 AI Edit (nayi tasveer)</button>
+        <button class="pbtn primary big" id="imEditAI">🤖 AI Edit (new image)</button>
         <button class="pbtn big" id="imEditLocal">🛠 Local Edit (crop/blur/color/enhance)</button>
       </div>
-      <p class="note">Sach: AI Edit prompt se nayi tasveer banata hai (chehra 100% wahi rehne ki guarantee nahi). Crop, blur background, color, lighting, enhance, expand, upscale Local Edit se asal photo par hi hote hain.</p>
+      <p class="note">Please note: AI Edit creates a new image from your prompt (the face is not guaranteed to stay 100% identical). Crop, background blur, color, lighting, enhancement, expansion, and upscaling are applied to your actual photo with Local Edit.</p>
       <p class="note" id="imEditStatus"></p>
     </section>
     <section data-sec="history" class="hidden">
       <input id="imHistSearch" class="pinput" placeholder="🔍 History search (prompt)...">
       <div class="row wrap">
-        <select id="imHistDate" class="pinput grow"><option value="">Sab tareekhein</option><option value="today">Aaj</option><option value="week">Is haftay</option></select>
-        <select id="imHistModel" class="pinput grow"><option value="">Sab models</option><option value="flux">Flux</option><option value="turbo">Turbo</option></select>
+        <select id="imHistDate" class="pinput grow"><option value="">All dates</option><option value="today">Today</option><option value="week">This week</option></select>
+        <select id="imHistModel" class="pinput grow"><option value="">All models</option><option value="flux">Flux</option><option value="turbo">Turbo</option></select>
       </div>
     </section>
     <section data-sec="mine" class="hidden">
-      <input id="imMineSearch" class="pinput" placeholder="🔍 Meri tasveerein search...">
+      <input id="imMineSearch" class="pinput" placeholder="🔍 Search my images...">
       <div class="row wrap">
         <select id="imMineFilter" class="pinput grow"><option value="">All Images</option><option value="fav">⭐ Favorites</option>
         <option value="downloaded">⬇ Downloaded</option><option value="saved">💾 Saved (Library)</option>
@@ -1556,28 +1557,28 @@ pageImages=function(){
       </div>
     </section>
     <section data-sec="reference" class="hidden">
-      <label>Reference photos (kai laga sakte ho)</label>
+      <label>Reference photos (you can add several)</label>
       <div class="row wrap">
         <label class="pbtn">⬆ Upload<input type="file" id="imRefFile" accept="image/*" multiple hidden></label>
         <label class="pbtn">📷 Camera<input type="file" id="imRefCam" accept="image/*" capture="environment" hidden></label>
-        <button class="pbtn" id="imRefLib">📚 Library se</button>
+        <button class="pbtn" id="imRefLib">📚 From Library</button>
       </div>
       <div id="imRefList" class="plist"></div>
-      <p class="note">Har reference ka type chuno: Face / Style / Composition. Generate karte waqt ye hidayat prompt mein shamil ho jayegi. Sach: Pollinations asal photo ko pixel-by-pixel nahi parhta, is liye asar prompt ke zariye hota hai.</p>
+      <p class="note">Choose a type for each reference: Face, Style, or Composition. These instructions are included in the prompt when generating. Please note: Pollinations does not read your photo pixel by pixel, so its influence works through the prompt.</p>
     </section>
 
     <section data-sec="explore" class="hidden">
-      <label>🌟 Explore — misal par dabao, waisa hi style tumhari tasveer mein lagega</label>
+      <label>🌟 Explore — tap an example to use its style for your image</label>
       <div class="row wrap" id="imExploreCats"></div>
       <div class="explore-grid" id="imExploreGrid"></div>
     </section>
    </div>
    <div class="pcard img-workspace">
      <h3 class="ph3">Result</h3>
-     <div id="imResult" class="img-result big-result">Tasveer yahan bari nazar aayegi</div>
+     <div id="imResult" class="img-result big-result">Your image will appear here in large preview</div>
      <div id="imCompare" class="hidden">
        <div class="compare-wrap"><img id="cmpAfter" alt="After"><img id="cmpBefore" alt="Before"></div>
-       <label>Before / After — slider ghumao</label>
+       <label>Before / After — move the slider</label>
        <input type="range" id="cmpRange" min="0" max="100" value="50" class="pinput">
      </div>
      <div id="imActions" class="row wrap"></div>
@@ -1598,7 +1599,7 @@ pageImages=function(){
       const secs=s.dataset.sec.split(' ');
       s.classList.toggle('hidden',!secs.includes(t));
     });
-    $i('imGen').textContent=t==='variations'?'🔀 Variations Banao':'✨ Tasveer Banao';
+    $i('imGen').textContent=t==='variations'?'🔀 Create Variations':'✨ Create Image';
     $i('imListTitle').textContent=t==='mine'?'🖼️ My Images':'🕘 Image History';
     $i('imListWrap').classList.toggle('hidden',t==='reference');
     renderList(); renderRefs();
@@ -1643,12 +1644,12 @@ pageImages=function(){
   $i('imStyleStr').oninput=()=>$i('imStyleStrVal').textContent=$i('imStyleStr').value;
 
   function refNote(){
-    $i('imRefNote').textContent=refs.length?('📌 '+refs.length+' reference photo lagi hai ('+refs.map(r=>r.type).join(', ')+') — Reference tab se badlo.'):'';
+    $i('imRefNote').textContent=refs.length?('📌 '+refs.length+' reference photo(s) attached ('+refs.map(r=>r.type).join(', ')+') — change them in the Reference tab.'):'';
   }
   function renderRefs(){
     refNote();
     const list=$i('imRefList'); if(!list)return;
-    list.innerHTML=refs.length?'':'<p class="note">Abhi koi reference nahi. Upload, Camera ya Library se lagao.</p>';
+    list.innerHTML=refs.length?'':'<p class="note">No references yet. Add one by upload, camera, or from your Library.</p>';
     refs.forEach(r=>{
       const d=document.createElement('div');d.className='prow';
       d.innerHTML=`<img class="thumb" src="${r.dataUrl}"><div class="grow"><strong>${esc(r.name)}</strong></div>`;
@@ -1656,14 +1657,14 @@ pageImages=function(){
       ['Face Reference','Style Reference','Composition Reference'].forEach(o=>{const op=document.createElement('option');op.textContent=o;if(r.type===o)op.selected=true;sel.appendChild(op);});
       sel.onchange=()=>{r.type=sel.value;store.set('muz_refs',refs);refNote();};
       d.appendChild(sel);
-      p3btn(d,'💾 Save',()=>{window.addToLibrary({name:'Reference: '+r.name,type:'image',dataUrl:r.dataUrl});alert('Reference Library mein save ho gayi.');});
+      p3btn(d,'💾 Save',()=>{window.addToLibrary({name:'Reference: '+r.name,type:'image',dataUrl:r.dataUrl});alert('Reference Saved to your Library.');});
       p3btn(d,'🗑 Remove',()=>{refs=refs.filter(x=>x.id!==r.id);store.set('muz_refs',refs);renderRefs();});
       list.appendChild(d);
     });
   }
   function addRefFiles(files){
     [...files].forEach(f=>{
-      if(f.size>2500000){alert(f.name+' bohat bari hai (2.5MB limit).');return;}
+      if(f.size>2500000){alert(f.name+' is too large (2.5 MB limit).');return;}
       const r=new FileReader();r.onload=()=>{refs.push({id:uid(),name:f.name,dataUrl:String(r.result),type:'Style Reference'});
         store.set('muz_refs',refs);renderRefs();};r.readAsDataURL(f);
     });
@@ -1672,12 +1673,12 @@ pageImages=function(){
   $i('imRefCam').onchange=e=>addRefFiles(e.target.files);
   $i('imRefLib').onclick=()=>{
     const lib=store.get('muz_library',[]).filter(i=>i.type==='image'&&(i.dataUrl||i.url));
-    if(!lib.length){alert('Library mein koi tasveer nahi hai.');return;}
-    const n=prompt(lib.map((i,x)=>(x+1)+' '+i.name).join('\n')+'\n\nNumber likho:');
+    if(!lib.length){alert('There are no images in your Library.');return;}
+    const n=prompt(lib.map((i,x)=>(x+1)+' '+i.name).join('\n')+'\n\nEnter a number:');
     const item=lib[Number(n)-1];if(!item)return;
     if(item.dataUrl){refs.push({id:uid(),name:item.name,dataUrl:item.dataUrl,type:'Style Reference'});store.set('muz_refs',refs);renderRefs();}
     else fetch(item.url).then(r=>r.blob()).then(b=>{const fr=new FileReader();fr.onload=()=>{refs.push({id:uid(),name:item.name,dataUrl:String(fr.result),type:'Style Reference'});store.set('muz_refs',refs);renderRefs();};fr.readAsDataURL(b);})
-      .catch(()=>alert('Library wali tasveer load nahi hui.'));
+      .catch(()=>alert('The Library image could not be loaded.'));
   };
 
   function buildPrompt(base){
@@ -1710,7 +1711,7 @@ pageImages=function(){
       const r=await fetch(url,{signal:ctrl.signal});
       if(!r.ok)throw new Error('Server error '+r.status+' '+r.statusText);
       const blob=await r.blob();
-      if(!blob.type.startsWith('image/'))throw new Error('Jawab tasveer nahi tha ('+blob.type+')');
+      if(!blob.type.startsWith('image/'))throw new Error('The response was not an image ('+blob.type+')');
       return blob;
     }finally{clearTimeout(to);}
   }
@@ -1721,7 +1722,7 @@ pageImages=function(){
     if(msg!==undefined)$i('imStatus').textContent=msg;
     clearInterval(timer);
     if(busy){const t0=Date.now();
-      timer=setInterval(()=>{$i('imStatus').textContent='⏳ Tasveer ban rahi hai... '+Math.round((Date.now()-t0)/1000)+' sec';},500);}
+      timer=setInterval(()=>{$i('imStatus').textContent='⏳ Creating your image... '+Math.round((Date.now()-t0)/1000)+' sec';},500);}
   }
   function recordImage(item){
     const l=images();l.unshift(item);saveImages(l);renderList();
@@ -1747,29 +1748,29 @@ pageImages=function(){
     const it=current;
     const mk=(t,fn)=>p3btn(box,t,fn);
     mk('⬇ Download',async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(it.url)).blob());markItem(it.id,{downloaded:true});}
-      catch(e){alert('Download nahi hua: '+e.message);}});
+      catch(e){alert('Download failed: '+e.message);}});
     mk('💾 Library',()=>{window.addToLibrary({name:it.prompt.slice(0,40)||'image',type:'image',url:it.url,
       content:'Prompt: '+it.prompt+'\nModel: '+it.model+'\nDate: '+new Date(it.date).toISOString()+'\nSettings: '+JSON.stringify(it.settings||{})+'\nReference: '+(it.reference||'none')});
-      markItem(it.id,{saved:true});alert('Library mein save ho gayi (prompt/model/date/settings ke saath).');});
+      markItem(it.id,{saved:true});alert('Saved to your Library (with prompt, model, date, and settings).');});
     mk('✏️ Edit',()=>{showTab('edit');editOriginal=it.url;$i('imEditPrompt').value=it.prompt;
-      $i('imEditStatus').textContent='Ye tasveer edit ke liye tayyar hai. Option chuno aur AI Edit ya Local Edit dabao.';});
+      $i('imEditStatus').textContent='This image is ready to edit. Choose an option, then tap AI Edit or Local Edit.';});
     mk('↻ Regenerate',()=>generate(it.prompt));
     mk('🔀 Variations',()=>{showTab('variations');$i('imPrompt').value=it.prompt;$i('imCount').value='4';generate(it.prompt);});
     mk(it.fav?'⭐ Favorite':'☆ Favorite',()=>{markItem(it.id,{fav:!it.fav});renderActions();renderList();});
     mk('⛶ Full Screen',()=>{const img=$i('imResult').querySelector('img');
       if(img&&img.requestFullscreen)img.requestFullscreen().catch(()=>window.openZoom(it.url));else window.openZoom(it.url);});
     mk('🔍 Zoom',()=>window.openZoom(it.url));
-    mk('💬 Chat mein',()=>useImageInChat(it.url,it.prompt));
+    mk('💬 Use in Chat',()=>useImageInChat(it.url,it.prompt));
   }
   async function generate(basePrompt){
     const p=(basePrompt||$i('imPrompt').value).trim();
-    if(!p){alert('Pehle tasveer ki tafseel likho.');return;}
+    if(!p){alert('Please describe the image first.');return;}
     const count=Number($i('imCount').value)||1;
     const seedBase=$i('imSeedLock').checked?(Number($i('imSeed').value)||1):Math.floor(Math.random()*999999);
     if(!$i('imSeedLock').checked)$i('imSeed').value=seedBase;
     const full=buildPrompt(p);
     aborter=new AbortController();
-    setBusyUI(true,'⏳ Tasveer ban rahi hai...');
+    setBusyUI(true,'⏳ Creating your image...');
     $i('imGrid').innerHTML='';
     let done=0;
     try{
@@ -1787,37 +1788,37 @@ pageImages=function(){
           const fig=document.createElement('figure');
           const im=document.createElement('img');im.src=objUrl;im.alt=p;
           im.onclick=()=>showResult(item,objUrl);
-          const cap=document.createElement('figcaption');cap.textContent='Variation '+(n+1)+' — click karo bara dekhne ke liye';
+          const cap=document.createElement('figcaption');cap.textContent='Variation '+(n+1)+' — click to view larger';
           fig.appendChild(im);fig.appendChild(cap);$i('imGrid').appendChild(fig);
           if(n===0)showResult(item,objUrl);
         }
       }
-      setBusyUI(false,'✅ '+done+' tasveer tayyar hai.');
+      setBusyUI(false,'✅ '+done+' image(s) ready.');
     }catch(e){
       const cancelled=aborter&&aborter.signal.aborted;
       setBusyUI(false,'');
       $i('imStatus').innerHTML='';
       const span=document.createElement('span');
-      span.textContent=cancelled?'⏹ Generation cancel kar di gayi.':
-        '❌ Tasveer nahi bani. Wajah: '+(e.name==='AbortError'?'90 sec se zyada waqt laga (timeout)':e.message)+'. Internet check karo.';
+      span.textContent=cancelled?'⏹ Generation cancelled.':
+        '❌ The image could not be created. Wajah: '+(e.name==='AbortError'?'it took longer than 90 seconds (timeout)':e.message)+'. Please check your connection.';
       $i('imStatus').appendChild(span);
       if(!cancelled)p3btn($i('imStatus'),'↻ Retry',()=>generate(p));
     }finally{aborter=null;}
   }
   $i('imGen').onclick=()=>generate();
   $i('imCancel').onclick=()=>{if(aborter)aborter.abort();};
-  $i('imCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($i('imPrompt').value).catch(()=>{});alert('Prompt copy ho gaya.');};
-  $i('imEnhance').onclick=async()=>{const p=$i('imPrompt').value.trim();if(!p){alert('Pehle prompt likho.');return;}
-    $i('imEnhance').textContent='⏳ Behtar ho raha hai...';
+  $i('imCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($i('imPrompt').value).catch(()=>{});alert('Prompt copied.');};
+  $i('imEnhance').onclick=async()=>{const p=$i('imPrompt').value.trim();if(!p){alert('Please enter a prompt first.');return;}
+    $i('imEnhance').textContent='⏳ Improving...';
     try{const out=await aiText('Improve this image generation prompt. Reply with only the improved English prompt, detailed, no explanation:\n'+p);
-      if(out)$i('imPrompt').value=out;}catch{alert('Prompt behtar nahi hua, internet check karo.');}
-    $i('imEnhance').textContent='✨ Prompt Behtar Karo (AI)';};
+      if(out)$i('imPrompt').value=out;}catch{alert('The prompt could not be improved. Check your connection.');}
+    $i('imEnhance').textContent='✨ Improve Prompt (AI)';};
 
   /* Edit tab */
   $i('imEditFile').onchange=e=>{const f=e.target.files[0];if(!f)return;
     const r=new FileReader();r.onload=()=>{editOriginal=String(r.result);editResult='';
       $i('imResult').innerHTML='<img src="'+editOriginal+'" alt="Original">';
-      $i('imEditStatus').textContent='Asal photo lag gayi: '+f.name+' — ye mehfooz rahegi, edit nayi copy par hoga.';};
+      $i('imEditStatus').textContent='Original photo attached: '+f.name+' — it will be kept safe; edits are made on a new copy.';};
     r.readAsDataURL(f);};
   function showCompare(before,after){
     $i('imCompare').classList.remove('hidden');
@@ -1830,29 +1831,29 @@ pageImages=function(){
     const item={id:uid(),url:dataUrl,prompt:label,model:'local-edit',date:Date.now(),fav:false,kind:'edited',
       settings:{edit:$i('imEditOpt').value},reference:'uploaded photo'};
     recordImage(item);showResult(item,dataUrl);showCompare(editOriginal,dataUrl);
-    $i('imEditStatus').textContent='✅ Edit tayyar hai. Asal photo waisi ki waisi hai. Neeche slider se Before/After dekho.';
+    $i('imEditStatus').textContent='✅ Edit ready. Your original photo is unchanged. Use the slider below to compare before and after.';
   }
   $i('imEditAI').onclick=async()=>{
-    if(!editOriginal){alert('Pehle photo upload karo ya History se Edit dabao.');return;}
+    if(!editOriginal){alert('Upload a photo first, or tap Edit on an image in History.');return;}
     const opt=$i('imEditOpt').value,extra=$i('imEditPrompt').value.trim();
     const p=opt+(extra?': '+extra:'');
-    $i('imEditStatus').textContent='⏳ Tumhari asal photo edit ho rahi hai, chehra wahi rahega...';
+    $i('imEditStatus').textContent='⏳ Editing your original photo — your face will stay the same...';
     try{
       const refSmall=await downscaleImage(editOriginal,1024);
       const res=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p,reference:refSmall})});
       const data=await res.json().catch(()=>({}));
-      if(!res.ok||!data.image) throw new Error(data.error||'Edit nahi hua.');
+      if(!res.ok||!data.image) throw new Error(data.error||'The edit failed.');
       const small=await downscaleImage(data.image,1024);
       const item={id:uid(),url:small,prompt:p,model:data.model||'gemini-2.5-flash-image',date:Date.now(),kind:'edited',settings:{edit:opt},reference:'uploaded photo'};
       const list=images();list.unshift(item);saveImages(list);current=item;
       showResult(item);showCompare(editOriginal,small);renderList();
-      $i('imEditStatus').textContent='✅ Edit tayyar hai — ye tumhari asal photo hi hai, sirf manga gaya change hua hai. Neeche Before/After dekho.';
+      $i('imEditStatus').textContent='✅ Edit ready — this is your original photo with only the requested change. Compare before and after below.';
     }catch(e){
-      $i('imEditStatus').textContent='❌ '+e.message+' Koi dusri ajnabi tasveer nahi di gayi.';
+      $i('imEditStatus').textContent='❌ '+e.message+' No unrelated image was substituted.';
     }
   };
   $i('imEditLocal').onclick=()=>{
-    if(!editOriginal){alert('Pehle photo upload karo.');return;}
+    if(!editOriginal){alert('Please upload a photo first.');return;}
     const opt=$i('imEditOpt').value;
     const img=new Image();img.crossOrigin='anonymous';
     img.onload=()=>{
@@ -1877,7 +1878,7 @@ pageImages=function(){
       editResult=c.toDataURL('image/jpeg',0.92);
       editedItem(editResult,'Local edit: '+opt);
     };
-    img.onerror=()=>alert('Photo load nahi hui, dobara upload karo.');
+    img.onerror=()=>alert('The photo could not be loaded. Please upload it again.');
     img.src=editOriginal;
   };
 
@@ -1897,7 +1898,7 @@ pageImages=function(){
       list=list.filter(i=>(!q||i.prompt.toLowerCase().includes(q))&&(!m||i.model===m)&&
         (!d||(d==='today'?now-i.date<86400000:now-i.date<7*86400000)));
     }
-    box.innerHTML=list.length?'':'<p class="note">Koi tasveer nahi mili. Create tab se pehli tasveer banao.</p>';
+    box.innerHTML=list.length?'':'<p class="note">No images found. Create your first image in the Create tab.</p>';
     list.forEach(i=>{
       const fig=document.createElement('figure');
       const img=document.createElement('img');img.src=i.url;img.alt=i.prompt;img.loading='lazy';
@@ -1910,12 +1911,12 @@ pageImages=function(){
       p3btn(row,i.fav?'⭐':'☆',()=>{markItem(i.id,{fav:!i.fav});renderList();});
       p3btn(row,'💾 Library',()=>{window.addToLibrary({name:i.prompt.slice(0,40)||'image',type:'image',url:i.url,
         content:'Prompt: '+i.prompt+'\nModel: '+i.model+'\nDate: '+new Date(i.date).toISOString()+'\nSettings: '+JSON.stringify(i.settings||{})});
-        markItem(i.id,{saved:true});alert('Library mein save ho gayi.');});
-      p3btn(row,'↻ Dobara',()=>{showTab('create');$i('imPrompt').value=i.prompt;generate(i.prompt);});
+        markItem(i.id,{saved:true});alert('Saved to your Library.');});
+      p3btn(row,'↻ Regenerate',()=>{showTab('create');$i('imPrompt').value=i.prompt;generate(i.prompt);});
       p3btn(row,'✏️ Edit',()=>{showTab('edit');editOriginal=i.url;$i('imEditPrompt').value=i.prompt;
         $i('imResult').innerHTML='<img src="'+i.url+'" alt="Original">';});
       p3btn(row,'🔀 Variation',()=>{showTab('variations');$i('imPrompt').value=i.prompt;$i('imCount').value='4';generate(i.prompt);});
-      p3btn(row,'🗑',()=>{if(confirm('Ye tasveer delete kar dein?')){saveImages(images().filter(x=>x.id!==i.id));renderList();}});
+      p3btn(row,'🗑',()=>{if(confirm('Delete this image?')){saveImages(images().filter(x=>x.id!==i.id));renderList();}});
       box.appendChild(fig);
     });
   }
@@ -1965,33 +1966,33 @@ function adminBars(last7){
       </div>
       <small>${esc(d.label)}<br>${d.messages}💬 ${d.images}🖼️</small>
     </div>`).join('')}</div>
-  <p class="note">Neeli salai = messages · Hari salai = tasveerein (pichhle 7 din, is browser ka data)</p>`;
+  <p class="note">Blue bars = messages · Green bars = images (last 7 days, this browser's data)</p>`;
 }
 async function pageAdmin(){
   panel.classList.remove('hidden');document.querySelector('.chat-wrap').classList.add('hidden');document.querySelector('.composer-area').style.display='none';document.querySelector('.chat-wrap').style.display='none';const _tb=$('chatToolbar');if(_tb)_tb.classList.add('hidden');closeSidebar();
   const token=sessionStorage.getItem('muz_admin_token')||'';
-  panel.innerHTML=head('🔐 Admin Dashboard','Sirf website owner ke liye. Aam user yahan nahi aa sakta.')+
-    `<div class="pcard" id="adminBody"><p class="note">Check ho raha hai...</p></div>`;
+  panel.innerHTML=head('🔐 Admin Dashboard','For the website owner only. Regular users cannot access this area.')+
+    `<div class="pcard" id="adminBody"><p class="note">Checking...</p></div>`;
   const body=$('adminBody');
   const showLogin=(msg)=>{
     body.innerHTML=`<h3 class="ph3">Owner Login</h3>
-      <p class="note">Admin password likho. Password server par check hota hai, is browser mein save nahi hota. Login sirf is tab/session ke liye hai (1 ghanta).</p>
+      <p class="note">Enter the admin password. It is verified on the server and is not saved in this browser. Login lasts for this tab/session only (1 hour).</p>
       ${msg?`<p class="note" style="color:#e11d48;font-weight:700">${esc(msg)}</p>`:''}
       <label>Admin Password</label>
       <input type="password" id="adminPass" class="pinput" autocomplete="current-password" placeholder="Owner password">
-      <button class="pbtn primary big" id="adminLogin">🔐 Login Karo</button>
-      <p class="note">Role-Based Access: sirf <strong>owner</strong> role ko dashboard milta hai. Regular users ke paas admin functions ka koi rasta nahi hai.</p>`;
+      <button class="pbtn primary big" id="adminLogin">🔐 Log In</button>
+      <p class="note">Role-based access: only the <strong>owner</strong> role can access the dashboard. Regular users have no access to admin functions.</p>`;
     const go=async()=>{
       const pw=$('adminPass').value;
-      if(!pw){alert('Password likho.');return;}
-      $('adminLogin').textContent='⏳ Check ho raha hai...';
+      if(!pw){alert('Please enter the password.');return;}
+      $('adminLogin').textContent='⏳ Checking...';
       try{
         const res=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
         const data=await res.json().catch(()=>({}));
-        if(!res.ok||!data.token){showLogin(data.error||'Login nahi hua.');return;}
+        if(!res.ok||!data.token){showLogin(data.error||'Login failed.');return;}
         sessionStorage.setItem('muz_admin_token',data.token);
         showDashboard(data);
-      }catch(e){showLogin('Server se rabta nahi hua: '+e.message);}
+      }catch(e){showLogin('Cannot reach the server hua: '+e.message);}
     };
     $('adminLogin').onclick=go;
     $('adminPass').addEventListener('keydown',e=>{if(e.key==='Enter')go();});
@@ -2001,78 +2002,78 @@ async function pageAdmin(){
     const s=adminStats();
     const card=(icon,label,value,sub)=>`<div class="admin-card"><div class="admin-card-icon">${icon}</div><strong>${value}</strong><span>${label}</span>${sub?`<small>${sub}</small>`:''}</div>`;
     body.innerHTML=`
-      <div class="row wrap"><span class="note">✅ Owner login hai · Model: <strong>${esc(server.model||'')}</strong> · Mode: <strong>${esc(server.mode||'')}</strong> · Server time: ${esc(server.serverTime||'')}</span>
+      <div class="row wrap"><span class="note">✅ Signed in as owner · Model: <strong>${esc(server.model||'')}</strong> · Mode: <strong>${esc(server.mode||'')}</strong> · Server time: ${esc(server.serverTime||'')}</span>
       <button class="pbtn small" id="adminLogout">Logout</button>
       <button class="pbtn small" id="adminRefresh">↻ Refresh</button></div>
-      <p class="note" style="font-weight:700">⚠️ Sach: ye <u>is browser ka data</u> hai. Sab users ka asal data accounts/database lagne par aayega — abhi har user ka data usi ke browser mein rehta hai, server par nahi.</p>
+      <p class="note" style="font-weight:700">⚠️ Please note: this is <u>this browser's data</u>. Data for all users will be available once accounts and a database are connected — currently each user's data stays in their own browser, not on the server.</p>
       <h3 class="ph3">📊 Overview / Analytics</h3>
       <div class="admin-grid">
-        ${card('👥','Registered Users (is browser)',s.registered,s.registered?'Local profile bana hai':'Local profile nahi bana')}
-        ${card('🟢','Active Users (is browser)',s.active,'Aaj / is haftay istemal')}
-        ${card('💬','Total Conversations',chats.length,s.allMsgs+' messages kul')}
-        ${card('📅','Aaj ka Usage',s.daily.messages+' messages',s.daily.images+' tasveerein · '+s.daily.voice+' voice')}
-        ${card('🗓️','Is Mahine ka Usage',s.monthly.messages+' messages',s.monthly.images+' tasveerein · '+s.monthly.voice+' voice')}
+        ${card('👥','Registered Users (this browser)',s.registered,s.registered?'Local profile created':'No local profile created')}
+        ${card('🟢','Active Users (this browser)',s.active,'Used today / this week')}
+        ${card('💬','Total Conversations',chats.length,s.allMsgs+' messages in total')}
+        ${card('📅','Usage Today',s.daily.messages+' messages',s.daily.images+' images · '+s.daily.voice+' voice')}
+        ${card('🗓️','Usage This Month',s.monthly.messages+' messages',s.monthly.images+' images · '+s.monthly.voice+' voice')}
         ${card('🤖','AI API Usage',(s.total.apiCalls||0)+' calls','Chat requests (is browser se)')}
-        ${card('🪙','Token Consumption (andaza)',(s.total.tokens||0).toLocaleString(),'Harfoon ÷ 4 ka andaza, asal billing nahi')}
-        ${card('🖼️','Image Generation',(s.total.images||0)+' banayi',s.images.length+' history mein mehfooz')}
-        ${card('🎙️','Voice Usage',(s.total.voice||0)+' dafa','Mic / voice call shuru')}
+        ${card('🪙','Token Consumption (estimate)',(s.total.tokens||0).toLocaleString(),'Estimated as characters ÷ 4; not actual billing')}
+        ${card('🖼️','Image Generation',(s.total.images||0)+' created',s.images.length+' saved in history')}
+        ${card('🎙️','Voice Usage',(s.total.voice||0)+' times','Microphone / voice calls started')}
         ${card('📚','Library Files',s.library.length,s.projects.length+' projects · '+s.assistants.length+' assistants')}
       </div>
-      <h3 class="ph3">📈 Pichhle 7 Din</h3>
+      <h3 class="ph3">📈 Last 7 Days</h3>
       ${adminBars(s.last7)}
       <h3 class="ph3">👤 User Management (local profile)</h3>
       <div class="plist"><div class="prow"><div class="grow">
-        <strong>${esc(s.settings.name||'Naam nahi diya')} ${s.suspended?'⛔ Suspended':'✅ Active'}</strong>
-        <small>${esc(s.settings.email||'Email nahi di')} · Role: user (local) · ${chats.length} chats — chat ka content admin ko NAHI dikhta</small></div>
+        <strong>${esc(s.settings.name||'No name provided')} ${s.suspended?'⛔ Suspended':'✅ Active'}</strong>
+        <small>${esc(s.settings.email||'No email provided')} · Role: user (local) · ${chats.length} chats — chat content is NOT visible to the admin</small></div>
         <button class="pbtn small" id="adminSuspend">${s.suspended?'▶️ Unsuspend':'⛔ Suspend'}</button>
         <button class="pbtn small" id="adminDeleteUser">🗑 Account/Data Delete</button>
       </div></div>
-      <p class="note">Accounts/database lagne par yahan saare registered users aayenge aur suspend/delete server se hoga. Abhi ye sirf is browser ke local profile par asar karta hai.</p>
+      <p class="note">Once accounts and a database are connected, all registered users will appear here and suspension/deletion will be handled on the server. For now, this only affects this browser's local profile.</p>
       <h3 class="ph3">💳 Subscription Management</h3>
-      <p class="note">Abhi MUZAMMIL AI <strong>bilkul free</strong> hai — payment/subscription system nahi laga, is liye koi plan, qeemat ya billing yahan nahi dikhayi ja rahi (jaali nahi). Payment gateway lagne par plans yahan manage honge.</p>
-      <h3 class="ph3">📝 Feedback aur Error Reports (${s.feedback.length})</h3>
+      <p class="note">MUZAMMIL AI is currently <strong>completely free</strong> — no payment or subscription system is connected, so no plans, prices, or billing are shown here (nothing is faked). Plans will be managed here once a payment gateway is connected.</p>
+      <h3 class="ph3">📝 Feedback & Error Reports (${s.feedback.length})</h3>
       <div class="plist" id="adminFeedback">${s.feedback.length?s.feedback.map(f=>`
         <div class="prow"><div class="grow"><strong>${f.type==='error'?'🐞 Error':'💬 Feedback'}${f.auto?' (auto)':''}</strong>
         <small>${esc(f.text||'')} · ${new Date(f.date).toLocaleString()}</small></div>
         <button class="pbtn small" data-fbdel="${esc(f.id)}">🗑</button></div>`).join(''):
-        '<p class="note">Abhi koi feedback ya error report nahi. Users Settings se feedback bhej sakte hain (is browser mein save hota hai).</p>'}</div>
-      ${s.feedback.length?'<button class="pbtn small" id="adminFbClear">Saari Reports Saaf Karo</button>':''}
-      <h3 class="ph3">🔒 Privacy (wazeh aur saaf)</h3>
-      <p class="note">• Users ki chats <strong>private hain</strong> — admin dashboard mein chat ka content kahin nahi dikhta, aur owner use nahi parh sakta.<br>
-      • Sirf ginti (counts) dikhti hai: kitni chats, kitne messages, kitni tasveerein — alfaaz nahi.<br>
-      • Chat content dekhne ka koi hidden rasta nahi hai. Aisa kabhi ho to pehle user ko wazeh batana, uski ijazat aur qanooni wajah zaroori hogi.<br>
-      • Anonymous usage stats ki ijazat user Settings mein khud band kar sakta hai (consent toggle). Band ho to counters bhi band.<br>
-      • Admin password server env mein hai, code ya browser mein nahi. Token 1 ghante mein khatam ho jata hai.</p>
+        '<p class="note">No feedback or error reports yet. Users can send feedback from Settings (saved in this browser).</p>'}</div>
+      ${s.feedback.length?'<button class="pbtn small" id="adminFbClear">Clear All Reports</button>':''}
+      <h3 class="ph3">🔒 Privacy (clear and transparent)</h3>
+      <p class="note">• User chats are <strong>private</strong> — chat content never appears in the admin dashboard, and the owner cannot read it.<br>
+      • Only counts are shown: how many chats, messages, and images — never the words.<br>
+      • There is no hidden way to view chat content. Any such access would first require clear disclosure to the user, their consent, and a lawful basis.<br>
+      • Users can turn off anonymous usage statistics themselves in Settings (consent toggle). When off, counters stop too.<br>
+      • The admin password lives in server environment variables, not in code or the browser. Tokens expire after 1 hour.</p>
       <h3 class="ph3">🛡️ Role-Based Access Control</h3>
-      <p class="note">Roles: <strong>owner</strong> (ye dashboard, server password se) aur <strong>user</strong> (sirf chat/tools). User role ko admin API jawab nahi deti — bina sahi password/token ke server 401 deta hai.</p>`;
-    $('adminLogout').onclick=()=>{sessionStorage.removeItem('muz_admin_token');showLogin('Logout ho gaya.');};
+      <p class="note">Roles: <strong>owner</strong> (this dashboard, via the server password) and <strong>user</strong> (chat and tools only). The admin API does not respond to the user role — without a valid password or token, the server returns 401.</p>`;
+    $('adminLogout').onclick=()=>{sessionStorage.removeItem('muz_admin_token');showLogin('You have been logged out.');};
     $('adminRefresh').onclick=()=>pageAdmin();
     $('adminSuspend').onclick=()=>{
-      if(s.suspended){localStorage.removeItem('muz_suspended');alert('Account unsuspend ho gaya, chat dobara chalegi.');}
-      else if(confirm('Is browser ka local account suspend kar dein? Chat band ho jayegi.')){localStorage.setItem('muz_suspended','1');alert('Suspend ho gaya.');}
+      if(s.suspended){localStorage.removeItem('muz_suspended');alert('Account unsuspended. Chat is available again.');}
+      else if(confirm('Suspend the local account in this browser? Chat will be disabled.')){localStorage.setItem('muz_suspended','1');alert('Account suspended.');}
       pageAdmin();
     };
     $('adminDeleteUser').onclick=()=>{
-      if(!confirm('Is browser ka saara MUZAMMIL AI data (chats, library, settings, usage) hamesha ke liye delete kar dein?'))return;
+      if(!confirm('Permanently delete all MUZAMMIL AI data in this browser (chats, library, settings, and usage)?'))return;
       Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));
       sessionStorage.removeItem('muz_admin_token');
       chats=[];activeId=null;renderHistory();renderMessages();
-      alert('Local account/data delete ho gaya.');
+      alert('Local account and data deleted.');
       openPage('home');
     };
     body.querySelectorAll('[data-fbdel]').forEach(b=>b.onclick=()=>{
       store.set('muz_feedback',store.get('muz_feedback',[]).filter(f=>f.id!==b.dataset.fbdel));pageAdmin();
     });
     const clr=$('adminFbClear');
-    if(clr)clr.onclick=()=>{if(confirm('Saari feedback/error reports saaf kar dein?')){store.set('muz_feedback',[]);pageAdmin();}};
+    if(clr)clr.onclick=()=>{if(confirm('Clear all feedback and error reports?')){store.set('muz_feedback',[]);pageAdmin();}};
   };
   if(!token){showLogin('');return;}
   try{
     const res=await fetch('/api/admin',{headers:{Authorization:'Bearer '+token}});
     const data=await res.json().catch(()=>({}));
-    if(!res.ok){sessionStorage.removeItem('muz_admin_token');showLogin(data.error||'Token khatam ho gaya, dobara login karo.');return;}
+    if(!res.ok){sessionStorage.removeItem('muz_admin_token');showLogin(data.error||'Your session has expired. Please log in again.');return;}
     showDashboard(data);
-  }catch(e){showLogin('Server se rabta nahi hua: '+e.message);}
+  }catch(e){showLogin('Cannot reach the server hua: '+e.message);}
 }
 /* #admin hash se seedha admin page */
 function checkAdminHash(){if(location.hash==='#admin'){localStorage.setItem('muz_owner','1');const b=document.getElementById('adminSideBtn');if(b)b.style.display='';openPage('admin');}}
@@ -2085,26 +2086,26 @@ pageSettings=function(){_pageSettingsAdmin();
   const consent=localStorage.getItem('muz_privacy_consent')!=='0';
   const bar=p3card(`<h3 class="ph3">🔐 Owner / Feedback / Privacy</h3>
     <div class="row wrap"><button class="pbtn primary" id="stAdminBtn">🔐 Admin Dashboard (Owner)</button></div>
-    <label>Feedback ya Error Report bhejo</label>
-    <select id="fbType" class="pinput"><option value="feedback">💬 Feedback</option><option value="error">🐞 Error / Masla</option></select>
-    <textarea id="fbText" rows="2" placeholder="Apni baat likho... (chat ka content khud-ba-khud nahi jata)"></textarea>
-    <button class="pbtn" id="fbSend">📩 Feedback Save Karo</button>
-    <p class="note">Sach: abhi server/database nahi hai, is liye feedback isi browser mein save hota hai aur owner ko isi browser ke Admin Dashboard mein dikhta hai.</p>
-    <label class="check"><input type="checkbox" id="privacyConsent" ${consent?'checked':''}> Anonymous usage stats ki ijazat (sirf ginti — chats/messages/tasveeron ki tadaad, alfaaz kabhi nahi)</label>
-    <p class="note">Tumhari chats private hain. Owner/admin tumhari chat ka content nahi dekh sakta. Ye toggle band karne se ginti bhi band ho jayegi.</p>`);
+    <label>Send Feedback or an Error Report</label>
+    <select id="fbType" class="pinput"><option value="feedback">💬 Feedback</option><option value="error">🐞 Error / Issue</option></select>
+    <textarea id="fbText" rows="2" placeholder="Write your feedback... (chat content is never sent automatically)"></textarea>
+    <button class="pbtn" id="fbSend">📩 Save Feedback</button>
+    <p class="note">Please note: there is no server or database yet, so feedback is saved in this browser and shown to the owner in this browser's Admin Dashboard.</p>
+    <label class="check"><input type="checkbox" id="privacyConsent" ${consent?'checked':''}> Allow anonymous usage statistics (counts only — numbers of chats, messages, and images, never the words)</label>
+    <p class="note">Your chats are private. The owner/admin cannot view your chat content. Turning this toggle off also stops the counters.</p>`);
   panel.appendChild(bar);
   $('stAdminBtn').onclick=()=>{location.hash='admin';openPage('admin');};
   $('fbSend').onclick=()=>{
     const text=$('fbText').value.trim();
-    if(!text){alert('Pehle feedback likho.');return;}
+    if(!text){alert('Please write your feedback first.');return;}
     const list=store.get('muz_feedback',[]);
     list.unshift({id:uid(),type:$('fbType').value,text:text.slice(0,1000),date:Date.now()});
     store.set('muz_feedback',list.slice(0,100));
-    $('fbText').value='';alert('Shukriya! Feedback save ho gaya.');
+    $('fbText').value='';alert('Thank you! Your feedback has been saved.');
   };
   $('privacyConsent').onchange=e=>{
     localStorage.setItem('muz_privacy_consent',e.target.checked?'1':'0');
-    alert(e.target.checked?'Usage stats ki ijazat ON hai (sirf ginti).':'Usage stats band kar diye. Ab koi ginti save nahi hogi.');
+    alert(e.target.checked?'Usage statistics are on (counts only).':'Usage statistics are off. No counts will be saved.');
   };
 };
 

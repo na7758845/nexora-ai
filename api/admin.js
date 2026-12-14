@@ -66,7 +66,7 @@ function serverInfo(payload) {
     serverTime: new Date().toISOString(),
     tokenExpiresAt: payload ? new Date(payload.exp).toISOString() : null,
     accountsDatabase: false,
-    note: 'Accounts/server database abhi nahi laga — dashboard is browser ka local data dikhata hai.',
+    note: 'Accounts and a server database are not connected yet — the dashboard shows this browser\'s local data.',
   };
 }
 
@@ -112,7 +112,7 @@ module.exports = async (req, res) => {
   if (!secret) {
     return respond(res, 503, {
       ok: false,
-      error: 'Admin password abhi set nahi hai. Website owner Vercel Settings → Environment Variables mein ADMIN_PASSWORD naam ki value khud set kare (value chat mein kabhi na bheje), phir redeploy kare.',
+      error: 'The admin password has not been set yet. The website owner should set ADMIN_PASSWORD in Vercel Settings → Environment Variables (never send the value in chat), then redeploy.',
       configured: false,
     });
   }
@@ -121,7 +121,7 @@ module.exports = async (req, res) => {
     const auth = String((req.headers && req.headers.authorization) || '');
     const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
     const payload = verify(token, secret);
-    if (!payload) return respond(res, 401, { ok: false, error: 'Admin login zaroori hai ya token khatam ho gaya hai.' });
+    if (!payload) return respond(res, 401, { ok: false, error: 'Admin login is required, or your session has expired.' });
     return respond(res, 200, serverInfo(payload));
   }
 
@@ -132,14 +132,14 @@ module.exports = async (req, res) => {
   const ip = (req.headers && (req.headers['x-forwarded-for'] || '')).split(',')[0].trim()
     || (req.socket && req.socket.remoteAddress) || 'unknown';
   if (tooMany(ip)) {
-    return respond(res, 429, { ok: false, error: 'Bohat zyada ghalat koshishein. 10 minute ruk kar dobara koshish karo.' });
+    return respond(res, 429, { ok: false, error: 'Too many incorrect attempts. Please wait 10 minutes and try again.' });
   }
 
   const body = await readJson(req);
   const password = body && typeof body.password === 'string' ? body.password : '';
   if (!password || !timingSafeEqual(password, secret)) {
     recordAttempt(ip);
-    return respond(res, 401, { ok: false, error: 'Ghalat admin password.' });
+    return respond(res, 401, { ok: false, error: 'Incorrect admin password.' });
   }
 
   const payload = { role: 'owner', iat: Date.now(), exp: Date.now() + 60 * 60_000 };

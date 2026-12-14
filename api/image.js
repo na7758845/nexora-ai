@@ -30,8 +30,8 @@ module.exports = async (req, res) => {
   }
   const prompt = String(body.prompt || '').trim().slice(0, 4000);
   const reference = typeof body.reference === 'string' && body.reference.startsWith('data:image/') ? body.reference : '';
-  if (!prompt) return res.status(400).json({ error: 'Tasveer ki tafseel (prompt) likho.' });
-  if (!API_KEY) return res.status(503).json({ error: 'Image service ki key (GEMINI_API_KEY) server par nahi lagi.', code: 'no_key' });
+  if (!prompt) return res.status(400).json({ error: 'Please enter an image description (prompt).' });
+  if (!API_KEY) return res.status(503).json({ error: 'The image service key (GEMINI_API_KEY) is not configured on the server.', code: 'no_key' });
 
   const parts = [];
   let instruction = prompt;
@@ -44,8 +44,8 @@ module.exports = async (req, res) => {
   parts.push({ text: instruction });
   if (reference) {
     const m = reference.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-    if (!m) return res.status(400).json({ error: 'Reference photo sahi format mein nahi hai.' });
-    if (m[2].length > 8000000) return res.status(413).json({ error: 'Photo bohat bari hai, chhoti photo bhejo.' });
+    if (!m) return res.status(400).json({ error: 'The reference photo is not in a valid format.' });
+    if (m[2].length > 8000000) return res.status(413).json({ error: 'This photo is too large. Please send a smaller photo.' });
     parts.push({ inline_data: { mime_type: m[1], data: m[2] } });
   }
 
@@ -71,8 +71,8 @@ module.exports = async (req, res) => {
       const quota = r.status === 429 || /quota|rate/i.test(msg);
       return res.status(502).json({
         error: quota
-          ? 'Image service ki free limit abhi khatam hai (quota). Kuch der baad dobara koshish karo.'
-          : 'Tasveer nahi bani: ' + String(msg).slice(0, 200),
+          ? 'The image service free limit has been reached (quota). Please try again later.'
+          : 'The image could not be created: ' + String(msg).slice(0, 200),
         code: quota ? 'quota' : 'provider',
       });
     }
@@ -84,11 +84,11 @@ module.exports = async (req, res) => {
       if (p.text) text += p.text;
     }
     if (!image) {
-      return res.status(502).json({ error: 'Image model ne tasveer wapas nahi bheji' + (text ? ': ' + text.slice(0, 200) : '. Dobara koshish karo.'), code: 'no_image' });
+      return res.status(502).json({ error: 'The image model did not return an image' + (text ? ': ' + text.slice(0, 200) : '. Please try again.'), code: 'no_image' });
     }
     return res.status(200).json({ image, text: text.trim(), model: IMAGE_MODEL, edited: !!reference });
   } catch (e) {
     const timeout = e && e.name === 'AbortError';
-    return res.status(502).json({ error: timeout ? 'Tasveer banne mein bohat der lagi (timeout). Dobara koshish karo.' : 'Image service se rabta nahi hua. Internet check karke dobara koshish karo.', code: timeout ? 'timeout' : 'network' });
+    return res.status(502).json({ error: timeout ? 'Image creation took too long (timeout). Please try again.' : 'Could not reach the image service. Check your connection and try again.', code: timeout ? 'timeout' : 'network' });
   }
 };

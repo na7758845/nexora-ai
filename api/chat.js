@@ -33,25 +33,25 @@ function cleanMessages(input) {
 
 function demoReply(messages) {
   return (
-    'Aap ka sawal mil gaya: **"' + messages[messages.length - 1].content.slice(0, 200) + '"**\n\n' +
-    'Abhi **Demo Mode** on hai, kyunke GEMINI_API_KEY nahi lagi. Vercel project ki ' +
-    'Settings > Environment Variables mein apni free Gemini key daal kar dobara Deploy karein, ' +
-    'phir MUZAMMIL AI asli jawab degi.'
+    'We received your message: **"' + messages[messages.length - 1].content.slice(0, 200) + '"**\n\n' +
+    '**Demo Mode** is currently on because GEMINI_API_KEY is not configured. In your Vercel project, ' +
+    'add your free Gemini key under Settings > Environment Variables and redeploy, ' +
+    'then MUZAMMIL AI will give real answers.'
   );
 }
 
 
 async function transcribe(req,res,body){
   const audio=body&&body.audio,mime=(body&&body.mime)||'audio/webm';
-  if(!audio)return res.status(400).json({error:'Awaz nahi mili.'});
-  if(!API_KEY)return res.status(500).json({error:'API key nahi lagi.'});
+  if(!audio)return res.status(400).json({error:'No audio was received.'});
+  if(!API_KEY)return res.status(500).json({error:'The API key is not configured.'});
   try{
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':API_KEY},body:JSON.stringify({contents:[{parts:[{text:'Transcribe this audio exactly in the language spoken. Urdu speech = Urdu script. English speech = English. Roman Urdu speech = Roman Urdu. Reply with only the transcription.'},{inline_data:{mime_type:mime,data:audio}}]}],generationConfig:{temperature:0}})});
     const data=await r.json().catch(()=>({}));
-    if(!r.ok){console.error('transcribe',r.status,JSON.stringify(data).slice(0,300));return res.status(502).json({error:'Awaz samajh nahi aayi, dobara bolo.'});}
+    if(!r.ok){console.error('transcribe',r.status,JSON.stringify(data).slice(0,300));return res.status(502).json({error:'Could not understand the audio. Please try again.'});}
     const parts=(((data.candidates||[])[0]||{}).content||{}).parts||[]; const text=parts.map(p=>p.text||'').join('').trim();
     return res.status(200).json({text});
-  }catch(e){return res.status(502).json({error:'Awaz samajh nahi aayi, dobara bolo.'});}
+  }catch(e){return res.status(502).json({error:'Could not understand the audio. Please try again.'});}
 }
 
 module.exports = async (req, res) => {
@@ -81,13 +81,13 @@ module.exports = async (req, res) => {
           stream: true,
           temperature: 0.7,
           reasoning_effort: 'low',
-          messages: [{ role: 'system', content: SYSTEM_PROMPT + (body && body.voice ? ' Voice call hai: jawab bohat mukhtasar, sirf 1-2 jumlay, fatafat.' : '') }, ...messages],
+          messages: [{ role: 'system', content: SYSTEM_PROMPT + (body && body.voice ? ' This is a voice call: keep replies very brief, only 1-2 sentences, and respond quickly. Reply in the language the user speaks.' : '') }, ...messages],
         }),
       });
       if (!upstream.ok || !upstream.body) {
         const detail = await upstream.text().catch(() => '');
         console.error('AI provider error', upstream.status, detail.slice(0, 300));
-        res.write('data: ' + JSON.stringify({ error: 'AI service se jawab nahi aaya. API key check karein.' }) + '\n\n');
+        res.write('data: ' + JSON.stringify({ error: 'No response from the AI service. Please check the API key.' }) + '\n\n');
       } else {
         const reader = upstream.body.getReader();
         const decoder = new TextDecoder();
@@ -114,7 +114,7 @@ module.exports = async (req, res) => {
     }
   } catch (err) {
     console.error('Chat error:', err.message);
-    res.write('data: ' + JSON.stringify({ error: 'Connection mein masla aaya. Dobara koshish karein.' }) + '\n\n');
+    res.write('data: ' + JSON.stringify({ error: 'A connection problem occurred. Please try again.' }) + '\n\n');
   }
   res.write('data: [DONE]\n\n');
   res.end();
