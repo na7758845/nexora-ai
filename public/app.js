@@ -521,10 +521,10 @@ fetch('/api/health')
   .then((data) => {
     if (data.mode === 'live') {
       els.statusDot.classList.add('live');
-      els.statusText.textContent = 'Live — ' + data.model;
+      els.statusText.textContent = 'Live';
       els.modeLabel.textContent = 'AI Assistant · Live';
     } else {
-      els.statusText.textContent = 'Demo Mode (no API key configured)';
+      els.statusText.textContent = 'Demo Mode';
       els.modeLabel.textContent = 'AI Assistant · Demo Mode';
     }
   })
@@ -1206,8 +1206,7 @@ function pageSettings(){
         <p class="note">Please note: there is currently no account or password system, so password changes and login sessions are not stored on a server. Data exists only in this browser — anyone using this device can view the chats.</p>
         <div class="plist"><div class="prow"><div class="grow"><strong>This device session</strong>
         <small>${esc(navigator.platform||'')} · ${esc(navigator.language)} · Online: ${navigator.onLine?'✅':'❌'}</small></div>
-        <button class="pbtn small" id="stLogout">Clear Data</button></div></div>
-        <p class="note">The API key is stored securely on the server and never appears in the website code.</p>`;
+        <button class="pbtn small" id="stLogout">Clear Data</button></div></div>`;
       $('stLogout').onclick=async()=>{if(await askConfirm('Clear all MUZAMMIL AI data from this browser?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();toast('Data cleared.');}};
     },
     notif(){
