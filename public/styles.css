@@ -383,3 +383,6 @@ body.light .img-actions button{background:#f0f0f0;color:#111;border-color:#ccc}
 .explore-item figcaption{font-size:12px;margin-top:4px;opacity:.85}
 
 .composer textarea{border:0!important;outline:none!important;box-shadow:none!important;background:transparent!important;min-width:0;flex:1}
+
+.avatar-img{object-fit:cover;border-radius:50%}
+body.thinking .top-title small::after{content:" — thinking..."}

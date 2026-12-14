@@ -149,7 +149,7 @@ function messageEl(role, content, idx, msg) {
   wrap.className = 'msg ' + role;
   const avatar = document.createElement('div');
   avatar.className = 'avatar';
-  avatar.textContent = role === 'user' ? 'Y' : 'M';
+  if(role==='user'){avatar.textContent='Y';}else{avatar.innerHTML='<img src="avatar.jpg" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';avatar.classList.add('avatar-anim');}
   const col = document.createElement('div');
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
