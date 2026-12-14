@@ -68,12 +68,12 @@ async function groundedOrPdf(req,res,body,messages){
   if(body.search)payload.tools=[{google_search:{}}];
   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':API_KEY},body:JSON.stringify(payload)});
   const data=await r.json().catch(()=>({}));
-  if(!r.ok){console.error('grounded',r.status,JSON.stringify(data).slice(0,300));res.write('data: '+JSON.stringify({error:body.search?'Web search is not available for this model/key right now. Turn search off and try again.':'Could not analyze the file. Please try a smaller PDF.'})+'\n\n');return;}
+  if(!r.ok){console.error('grounded',r.status,JSON.stringify(data).slice(0,300));if(body.search&&!body.pdf){delete payload.tools;const r2=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':API_KEY},body:JSON.stringify(payload)});const d2=await r2.json().catch(()=>({}));const c2=(d2.candidates||[])[0]||{};const t2=((c2.content||{}).parts||[]).map(p=>p.text||'').join('');if(t2){res.write('data: '+JSON.stringify({delta:t2})+'\n\n');return;}}res.write('data: '+JSON.stringify({error:'Could not get a response right now. Please try again.'})+'\n\n');return;}
   const cand=(data.candidates||[])[0]||{};const text=((cand.content||{}).parts||[]).map(p=>p.text||'').join('');
   if(text)res.write('data: '+JSON.stringify({delta:text})+'\n\n');
   const chunks=((cand.groundingMetadata||{}).groundingChunks)||[];const sources=chunks.map(c=>c.web&&{title:c.web.title||c.web.uri,uri:c.web.uri}).filter(Boolean);
   if(sources.length)res.write('data: '+JSON.stringify({sources})+'\n\n');
-  else if(body.search)res.write('data: '+JSON.stringify({delta:'\n\n*(No web sources were returned for this answer.)*'})+'\n\n');
+  
 }
 
 module.exports = async (req, res) => {
