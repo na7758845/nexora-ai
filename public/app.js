@@ -363,7 +363,7 @@ function lastChatImage(chat) {
 function saveImageHistory(url, prompt, model) {
   try {
     const h = JSON.parse(localStorage.getItem('muz_images') || '[]');
-    h.unshift({ url, prompt, model: model || 'gemini-2.5-flash-image', date: Date.now(), settings: { source: 'chat' } });
+    h.unshift({ url, prompt, model: model || 'MUZAMMIL AI', date: Date.now(), settings: { source: 'chat' } });
     localStorage.setItem('muz_images', JSON.stringify(h.slice(0, 60)));
   } catch {}
   if (window.__muzTrack) window.__muzTrack('image', 0);
@@ -1869,7 +1869,7 @@ pageImages=function(){
       const data=await res.json().catch(()=>({}));
       if(!res.ok||!data.image) throw new Error(data.error||'The edit failed.');
       const small=await downscaleImage(data.image,1024);
-      const item={id:uid(),url:small,prompt:p,model:data.model||'gemini-2.5-flash-image',date:Date.now(),kind:'edited',settings:{edit:opt},reference:'uploaded photo'};
+      const item={id:uid(),url:small,prompt:p,model:data.model||'MUZAMMIL AI',date:Date.now(),kind:'edited',settings:{edit:opt},reference:'uploaded photo'};
       const list=images();list.unshift(item);saveImages(list);current=item;
       showResult(item);showCompare(editOriginal,small);renderList();
       $i('imEditStatus').textContent='✅ Edit ready — this is your original photo with only the requested change. Compare before and after below.';
