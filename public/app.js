@@ -1392,460 +1392,104 @@ document.addEventListener('keydown',e=>{
 });
 
 
-/* ---------- Phase 4: Complete Images Studio ---------- */
+/* ---------- Images Studio (simple) ---------- */
 pageImages=function(){
-  const STYLES=['Realistic Photography','Cinematic','3D','Anime','Cartoon','Digital Art','Illustration','Professional Portrait','Islamic Design','Product Photography','Logo Design','Poster Design','YouTube Thumbnail','Social Media Graphic','Profile Picture','Artistic Painting'];
-  const EDITS=['Background Change','Background Removal','Object Removal','Object Addition','Face-preserving Edit','Clothing Change','Color Correction','Enhancement','Lighting Adjustment','Photo Restoration','Upscale (larger image)','Expand Image','Replace Sky','Blur Background','Crop (center square)'];
-  let refs=store.get('muz_refs',[]); // {id,name,dataUrl,type}
-  let editOriginal='', editResult='', current=null, aborter=null, timer=null;
-  panel.innerHTML=head('🖼️ Images Studio','Create images, edit them, make variations, and view history — all in one place.')+`
-  <div class="tabs img-tabs" id="imgTabs">
-    <button data-tab="create" class="active">✨ Create</button><button data-tab="edit">✏️ Edit</button>
-    <button data-tab="variations">🔀 Variations</button><button data-tab="history">🕘 History</button>
-    <button data-tab="mine">🖼️ My Images</button><button data-tab="reference">📌 Reference</button>
+  let myPhoto='', current=null, busy=false;
+  panel.innerHTML=head('🖼️ Images Studio','Write what you want, or upload your photo and change its background.')+`
+  <div class="pcard">
+    <label style="font-size:18px;font-weight:700">What image do you want?</label>
+    <textarea id="imPrompt" rows="4" style="font-size:18px;width:100%" placeholder="Example: a beautiful mosque at sunset"></textarea>
+    <p class="note" id="imDailyNote"></p>
+    <div class="row wrap" style="gap:10px">
+      <button class="pbtn primary big" id="imGen" style="flex:1;min-height:56px;font-size:18px">✨ Create Image</button>
+    </div>
+    <div class="row wrap" style="gap:10px;margin-top:10px">
+      <label class="pbtn big" style="flex:1;min-height:56px;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer">📷 Upload My Photo<input type="file" id="imPhoto" accept="image/*" hidden></label>
+      <button class="pbtn primary big" id="imEdit" style="flex:1;min-height:56px;font-size:18px">✏️ Edit My Photo (Change Background)</button>
+    </div>
+    <p class="note" id="imStatus"></p>
   </div>
-  <div class="row wrap" style="margin:10px 0"><button class="pbtn primary big" id="imQuickUpload">📷 Upload Your Picture (Change Background / Edit)</button></div>
-  <div class="img-layout">
-   <div class="pcard img-controls">
-    <section data-sec="create variations">
-      <label>Image description (prompt)</label>
-      <textarea id="imPrompt" rows="3" placeholder="Example: sunset in the mountains, a small house, golden light"></textarea>
-      <div class="row wrap"><button class="pbtn small" id="imEnhance">✨ Improve Prompt (AI)</button>
-      <button class="pbtn small" id="imCopyPrompt">📋 Prompt Copy</button></div>
-      <label>Negative prompt (things to avoid)</label><input id="imNeg" class="pinput" placeholder="blurry, extra fingers, watermark">
-      <label>Image Model</label><select id="imModel" class="pinput">
-        <option value="muzammil">MUZAMMIL AI Image</option></select>
-      <p class="note" id="imDailyNote"></p>
-      <label>Style</label><select id="imStyle" class="pinput">${STYLES.map(s=>`<option>${s}</option>`).join('')}</select>
-      <label>Aspect Ratio</label><select id="imRatio" class="pinput">
-        <option value="1024x1024">1:1 Square</option><option value="1280x720">16:9 Wide</option>
-        <option value="720x1280">9:16 Mobile</option><option value="1024x768">4:3</option><option value="768x1024">3:4 Portrait</option></select>
-      <label>Quality / Resolution</label><select id="imQuality" class="pinput">
-        <option value="0.75">Standard (fast)</option><option value="1" selected>High</option>
-        <option value="1.5">Very High</option><option value="2">4K-like (large, may be slower)</option></select>
-      <label>Number of images</label><select id="imCount" class="pinput"><option>1</option><option>2</option><option>3</option></select>
-      <label>Seed number</label><input id="imSeed" class="pinput" type="number" value="${Math.floor(Math.random()*999999)}">
-      <label class="check"><input type="checkbox" id="imSeedLock"> Seed lock (reuse the same look)</label>
-      <label>Reference strength: <span id="imRefStrVal">50</span>%</label>
-      <input type="range" id="imRefStr" min="0" max="100" value="50" class="pinput">
-      <label>Style strength: <span id="imStyleStrVal">70</span>%</label>
-      <input type="range" id="imStyleStr" min="0" max="100" value="70" class="pinput">
-      <div data-sec="variations" class="hidden">
-        <label class="check"><input type="checkbox" id="imKeepSubject" checked> Keep the main subject</label>
-        <label class="check"><input type="checkbox" id="imKeepFace" checked> Keep the same face</label>
-        <label class="check"><input type="checkbox" id="imKeepComp" checked> Keep the composition</label>
-      </div>
-      <p class="note" id="imRefNote"></p>
-      <div class="row wrap">
-        <button class="pbtn primary big" id="imGen">✨ Create Image</button>
-        <button class="pbtn big hidden" id="imCancel">⏹ Cancel</button>
-      </div>
-      <div class="gen-progress hidden" id="imProgress"><div class="gen-bar"></div></div>
-      <p class="note" id="imStatus"></p>
-    </section>
-    <section data-sec="edit" class="hidden">
-      <label>Upload your picture to change its background or edit it</label>
-      <label class="pbtn primary big" style="display:block;text-align:center;cursor:pointer">📷 UPLOAD PICTURE<input type="file" id="imEditFile" accept="image/*" hidden></label>
-      <label>Edit option</label><select id="imEditOpt" class="pinput">${EDITS.map(s=>`<option>${s}</option>`).join('')}</select>
-      <label>Edit description (prompt)</label>
-      <textarea id="imEditPrompt" rows="2" placeholder="Example: put a beach in the background, keep the same face"></textarea>
-      <div class="row wrap">
-        <button class="pbtn primary big" id="imEditAI">🤖 AI Edit (new image)</button>
-        <button class="pbtn big" id="imEditLocal">🛠 Local Edit (crop/blur/color/enhance)</button>
-      </div>
-      <p class="note">AI Edit edits your uploaded photo itself, keeping the same person and face. If it fails, a clear error is shown and no unrelated image is given. Crop, background blur, color, lighting, enhancement, expansion, and upscaling are applied to your actual photo with Local Edit.</p>
-      <p class="note" id="imEditStatus"></p>
-    </section>
-    <section data-sec="history" class="hidden">
-      <input id="imHistSearch" class="pinput" placeholder="🔍 History search (prompt)...">
-      <div class="row wrap">
-        <select id="imHistDate" class="pinput grow"><option value="">All dates</option><option value="today">Today</option><option value="week">This week</option></select>
-        <select id="imHistModel" class="pinput grow"><option value="">All models</option><option value="MUZAMMIL AI">MUZAMMIL AI</option><option value="local-edit">Local Edit</option></select>
-      </div>
-    </section>
-    <section data-sec="mine" class="hidden">
-      <input id="imMineSearch" class="pinput" placeholder="🔍 Search my images...">
-      <div class="row wrap">
-        <select id="imMineFilter" class="pinput grow"><option value="">All Images</option><option value="fav">⭐ Favorites</option>
-        <option value="downloaded">⬇ Downloaded</option><option value="saved">💾 Saved (Library)</option>
-        <option value="edited">✏️ Edited</option><option value="generated">✨ Generated</option></select>
-        <select id="imMineSort" class="pinput grow"><option value="date">Sort: Date</option><option value="name">Sort: Name</option></select>
-      </div>
-    </section>
-    <section data-sec="reference" class="hidden">
-      <label>Reference photos (you can add several)</label>
-      <div class="row wrap">
-        <label class="pbtn">⬆ Upload<input type="file" id="imRefFile" accept="image/*" multiple hidden></label>
-        <label class="pbtn">📷 Camera<input type="file" id="imRefCam" accept="image/*" capture="environment" hidden></label>
-        <button class="pbtn" id="imRefLib">📚 From Library</button>
-      </div>
-      <div id="imRefList" class="plist"></div>
-      <p class="note">Choose a type for each reference: Face, Style, or Composition. These instructions are included in the prompt when generating. Your first reference photo is sent for a real edit of that same photo — an unrelated image is never substituted.</p>
-    </section>
-
-    <section data-sec="explore" class="hidden">
-      <label>🌟 Explore — tap an example to use its style for your image</label>
-      <div class="row wrap" id="imExploreCats"></div>
-      <div class="explore-grid" id="imExploreGrid"></div>
-    </section>
-   </div>
-   <div class="pcard img-workspace">
-     <h3 class="ph3">Result</h3>
-     <div id="imResult" class="img-result big-result">Your image will appear here in large preview</div>
-     <div id="imCompare" class="hidden">
-       <div class="compare-wrap"><img id="cmpAfter" alt="After"><img id="cmpBefore" alt="Before"></div>
-       <label>Before / After — move the slider</label>
-       <input type="range" id="cmpRange" min="0" max="100" value="50" class="pinput">
-     </div>
-     <div id="imActions" class="row wrap"></div>
-     <div id="imGrid" class="img-grid"></div>
-   </div>
+  <div class="pcard">
+    <h3 class="ph3">Result</h3>
+    <div id="imResult" class="img-result big-result">Your image will appear here</div>
+    <div id="imActions" class="row wrap"></div>
   </div>
-  <div id="imListWrap"><h3 class="ph3" id="imListTitle">Image History</h3><div class="img-grid" id="imList"></div></div>`;
+  <div><h3 class="ph3">My Images</h3><div class="img-grid" id="imList"></div></div>`;
 
   const $i=id=>$(id);
   const images=()=>store.get('muz_images',[]);
   const saveImages=l=>store.set('muz_images',l.slice(0,80));
-  let mode='create';
+  function dailyNote(){$i('imDailyNote').textContent='Daily free limit: '+imgDailyRemaining()+' of 3 images/edits left today.';}
+  dailyNote();
 
-  function showTab(t){
-    mode=t;
-    $i('imgTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
-    panel.querySelectorAll('[data-sec]').forEach(s=>{
-      const secs=s.dataset.sec.split(' ');
-      s.classList.toggle('hidden',!secs.includes(t));
-    });
-    $i('imGen').textContent=t==='variations'?'🔀 Create Variations':'✨ Create Image';
-    $i('imListTitle').textContent=t==='mine'?'🖼️ My Images':'🕘 Image History';
-    $i('imListWrap').classList.toggle('hidden',t==='reference');
-    renderList(); renderRefs();
-  }
-  $i('imgTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
-
-  const EXPLORE=[
-    ['Islamic Art','beautiful modern mosque at sunset, golden light, Islamic architecture','Islamic Design'],
-    ['Islamic Art','ornate Islamic geometric pattern, gold and teal, intricate','Islamic Design'],
-    ['Nature','green mountains and lake at sunrise, mist, photorealistic','Realistic Photography'],
-    ['Nature','waterfall in lush forest, rainbow, cinematic light','Cinematic'],
-    ['Architecture','modern luxury house exterior at dusk, warm lights','Realistic Photography'],
-    ['Architecture','old city street with colorful buildings, golden hour','Cinematic'],
-    ['Portraits','professional portrait of a smiling man in suit, studio light','Professional Portrait'],
-    ['Portraits','elegant woman portrait, soft window light, photorealistic','Professional Portrait'],
-    ['3D Art','cute 3D robot character, Pixar style, studio render','3D'],
-    ['Anime','anime girl in Tokyo street, cherry blossoms, vibrant','Anime'],
-    ['Cartoon','funny cartoon cat chef cooking, bright colors','Cartoon'],
-    ['Product','perfume bottle product photography, black background, luxury','Product Photography'],
-    ['Posters','motivational poster, mountain climber at dawn, bold space for text','Poster Design'],
-    ['Logos','minimal gold lion logo on black, luxury brand','Logo Design'],
-    ['Digital Art','futuristic city with flying cars, neon, digital art','Digital Art'],
-    ['Photorealistic','white horse running on beach at sunset, photorealistic','Realistic Photography'],
-  ];
-  let exploreCat='Sab';
-  function renderExplore(){
-    const cats=['Sab',...new Set(EXPLORE.map(e=>e[0]))];
-    const cw=$i('imExploreCats'); cw.innerHTML='';
-    cats.forEach(c=>{const b=document.createElement('button');b.className='pbtn small'+(c===exploreCat?' primary':'');b.textContent=c;b.onclick=()=>{exploreCat=c;renderExplore();};cw.appendChild(b);});
-    const g=$i('imExploreGrid'); g.innerHTML='';
-    EXPLORE.filter(e=>exploreCat==='Sab'||e[0]===exploreCat).forEach((e,idx)=>{
-      const hue=(idx*47+e[0].length*13)%360;
-      const d=document.createElement('figure');d.className='explore-item';
-      d.innerHTML='<div class="explore-thumb" style="background:linear-gradient(135deg,hsl('+hue+',65%,32%),hsl('+((hue+70)%360)+',70%,18%))"><span>'+esc(e[1])+'</span></div><figcaption>'+esc(e[0])+' — '+esc(e[1].slice(0,50))+'…</figcaption>';
-      d.onclick=()=>{showTab('create');$i('imPrompt').value=e[1];$i('imStyle').value=e[2];$i('imPrompt').focus();};
-      g.appendChild(d);
-    });
-  }
-  renderExplore(); dailyNote();
-  const qu=$i('imQuickUpload'); if(qu)qu.onclick=()=>{showTab('edit');$i('imEditFile').click();};
-  $i('imRefStr').oninput=()=>$i('imRefStrVal').textContent=$i('imRefStr').value;
-  $i('imStyleStr').oninput=()=>$i('imStyleStrVal').textContent=$i('imStyleStr').value;
-
-  function refNote(){
-    $i('imRefNote').textContent=refs.length?('📌 '+refs.length+' reference photo(s) attached ('+refs.map(r=>r.type).join(', ')+') — change them in the Reference tab.'):'';
-  }
-  function renderRefs(){
-    refNote();
-    const list=$i('imRefList'); if(!list)return;
-    list.innerHTML=refs.length?'':'<p class="note">No references yet. Add one by upload, camera, or from your Library.</p>';
-    refs.forEach(r=>{
-      const d=document.createElement('div');d.className='prow';
-      d.innerHTML=`<img class="thumb" src="${r.dataUrl}"><div class="grow"><strong>${esc(r.name)}</strong></div>`;
-      const sel=document.createElement('select');sel.className='pinput';
-      ['Face Reference','Style Reference','Composition Reference'].forEach(o=>{const op=document.createElement('option');op.textContent=o;if(r.type===o)op.selected=true;sel.appendChild(op);});
-      sel.onchange=()=>{r.type=sel.value;store.set('muz_refs',refs);refNote();};
-      d.appendChild(sel);
-      p3btn(d,'💾 Save',()=>{window.addToLibrary({name:'Reference: '+r.name,type:'image',dataUrl:r.dataUrl});toast('Reference Saved to your Library.');});
-      p3btn(d,'🗑 Remove',()=>{refs=refs.filter(x=>x.id!==r.id);store.set('muz_refs',refs);renderRefs();});
-      list.appendChild(d);
-    });
-  }
-  function addRefFiles(files){
-    [...files].forEach(f=>{
-      if(f.size>2500000){toast(f.name+' is too large (2.5 MB limit).');return;}
-      const r=new FileReader();r.onload=()=>{refs.push({id:uid(),name:f.name,dataUrl:String(r.result),type:'Style Reference'});
-        store.set('muz_refs',refs);renderRefs();};r.readAsDataURL(f);
-    });
-  }
-  $i('imRefFile').onchange=e=>addRefFiles(e.target.files);
-  $i('imRefCam').onchange=e=>addRefFiles(e.target.files);
-  $i('imRefLib').onclick=async()=>{
-    const lib=store.get('muz_library',[]).filter(i=>i.type==='image'&&(i.dataUrl||i.url));
-    if(!lib.length){toast('There are no images in your Library.');return;}
-    const n=await askPrompt(lib.map((i,x)=>(x+1)+' '+i.name).join('\n')+'\n\nEnter a number:');
-    const item=lib[Number(n)-1];if(!item)return;
-    if(item.dataUrl){refs.push({id:uid(),name:item.name,dataUrl:item.dataUrl,type:'Style Reference'});store.set('muz_refs',refs);renderRefs();}
-    else fetch(item.url).then(r=>r.blob()).then(b=>{const fr=new FileReader();fr.onload=()=>{refs.push({id:uid(),name:item.name,dataUrl:String(fr.result),type:'Style Reference'});store.set('muz_refs',refs);renderRefs();};fr.readAsDataURL(b);})
-      .catch(()=>toast('The Library image could not be loaded.'));
-  };
-
-  function buildPrompt(base){
-    let full=base+', '+$i('imStyle').value+' style (style strength '+$i('imStyleStr').value+'%)';
-    const q=$i('imQuality').value;
-    if(Number(q)>=1.5)full+=', ultra detailed, high quality, sharp focus';
-    const neg=$i('imNeg').value.trim(); if(neg)full+=', avoid: '+neg;
-    if(refs.length)full+=', inspired by reference photo ('+refs.map(r=>r.type).join(', ')+', reference strength '+$i('imRefStr').value+'%)';
-    if(mode==='variations'){
-      const keep=[];
-      if($i('imKeepSubject').checked)keep.push('same main subject');
-      if($i('imKeepFace').checked)keep.push('same face');
-      if($i('imKeepComp').checked)keep.push('same composition');
-      if(keep.length)full+=', variation keeping: '+keep.join(', ');
-    }
-    return full;
-  }
-  async function apiImage(full,reference,signal){
-    const ctrl=new AbortController();
-    const to=setTimeout(()=>ctrl.abort(new Error('timeout')),115000);
-    if(signal)signal.addEventListener('abort',()=>ctrl.abort(signal.reason),{once:true});
-    try{
-      const refSmall=reference?await downscaleImage(reference,1024):'';
-      const r=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({prompt:full,reference:refSmall}),signal:ctrl.signal});
-      const data=await r.json().catch(()=>({}));
-      if(!r.ok||!data.image){
-        const e=new Error(data.error||'The image could not be created.');
-        e.quota=isQuotaErr(data,e.message);throw e;
-      }
-      return downscaleImage(data.image,1024);
-    }finally{clearTimeout(to);}
-  }
-  function dailyNote(){const n=$i('imDailyNote');if(n)n.textContent='Daily free limit: '+imgDailyRemaining()+' of 3 AI images/edits left today. / Aaj '+imgDailyRemaining()+' tasveerein/edit baqi hain.';}
-  function setBusyUI(busy,msg){
-    $i('imGen').classList.toggle('hidden',busy);
-    $i('imCancel').classList.toggle('hidden',!busy);
-    $i('imProgress').classList.toggle('hidden',!busy);
-    if(msg!==undefined)$i('imStatus').textContent=msg;
-    clearInterval(timer);
-    if(busy){const t0=Date.now();
-      timer=setInterval(()=>{$i('imStatus').textContent='⏳ Creating your image... '+Math.round((Date.now()-t0)/1000)+' sec';},500);}
-  }
-  function recordImage(item){
-    const l=images();l.unshift(item);saveImages(l);renderList();
-  }
-  function showResult(item,blobUrl){
-    current={...item,blobUrl:blobUrl||item.url};
-    $i('imCompare').classList.add('hidden');
+  function showResult(item){
+    current=item;
     $i('imResult').innerHTML='';
-    const img=document.createElement('img');img.src=current.blobUrl;img.alt=item.prompt;
+    const img=document.createElement('img');img.src=item.url;img.alt=item.prompt||'';
     img.onclick=()=>window.openZoom(item.url);
     $i('imResult').appendChild(img);
-    const cap=document.createElement('p');cap.className='note';
-    cap.textContent=item.prompt+' · '+item.model+' · '+new Date(item.date).toLocaleString();
-    $i('imResult').appendChild(cap);
-    renderActions();
+    const box=$i('imActions');box.innerHTML='';
+    const b=document.createElement('button');b.className='pbtn primary big';b.textContent='⬇ Download';
+    b.onclick=async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(item.url)).blob());}catch{window.open(item.url,'_blank');}};
+    box.appendChild(b);
   }
-  function markItem(id,patch){
-    const l=images();const it=l.find(x=>x.id===id);if(it){Object.assign(it,patch);saveImages(l);}
-    if(current&&current.id===id)Object.assign(current,patch);
-  }
-  function renderActions(){
-    const box=$i('imActions');box.innerHTML='';if(!current)return;
-    const it=current;
-    const mk=(t,fn)=>p3btn(box,t,fn);
-    mk('⬇ Download',async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(it.url)).blob());markItem(it.id,{downloaded:true});}
-      catch(e){toast('Download failed: '+e.message);}});
-    mk('💾 Library',()=>{window.addToLibrary({name:it.prompt.slice(0,40)||'image',type:'image',url:it.url,
-      content:'Prompt: '+it.prompt+'\nModel: '+it.model+'\nDate: '+new Date(it.date).toISOString()+'\nSettings: '+JSON.stringify(it.settings||{})+'\nReference: '+(it.reference||'none')});
-      markItem(it.id,{saved:true});toast('Saved to your Library (with prompt, model, date, and settings).');});
-    mk('✏️ Edit',()=>{showTab('edit');editOriginal=it.url;$i('imEditPrompt').value=it.prompt;
-      $i('imEditStatus').textContent='This image is ready to edit. Choose an option, then tap AI Edit or Local Edit.';});
-    mk('↻ Regenerate',()=>generate(it.prompt));
-    mk('🔀 Variations',()=>{showTab('variations');$i('imPrompt').value=it.prompt;$i('imCount').value='3';if(it.url&&it.url.startsWith('data:image/')){refs=[{id:uid(),name:'variation source',dataUrl:it.url,type:'Face Reference'}];store.set('muz_refs',refs);renderRefs();}generate(it.prompt);});
-    mk(it.fav?'⭐ Favorite':'☆ Favorite',()=>{markItem(it.id,{fav:!it.fav});renderActions();renderList();});
-    mk('⛶ Full Screen',()=>{const img=$i('imResult').querySelector('img');
-      if(img&&img.requestFullscreen)img.requestFullscreen().catch(()=>window.openZoom(it.url));else window.openZoom(it.url);});
-    mk('🔍 Zoom',()=>window.openZoom(it.url));
-    mk('💬 Use in Chat',()=>useImageInChat(it.url,it.prompt));
-  }
-  async function generate(basePrompt){
-    const p=(basePrompt||$i('imPrompt').value).trim();
-    if(!p){toast('Please describe the image first.');return;}
-    const count=Math.min(3,Number($i('imCount').value)||1);
-    const remaining=imgDailyRemaining();
-    if(remaining<1){$i('imStatus').textContent='❌ '+imgLimitMsg(false);toast(imgLimitMsg(false));dailyNote();return;}
-    if(count>remaining){$i('imStatus').textContent='❌ Only '+remaining+' of today\'s 3 free images/edits are left. Choose '+remaining+' or fewer. / Aaj sirf '+remaining+' baqi hain.';toast('Only '+remaining+' left today (daily limit 3).');dailyNote();return;}
-    const seedBase=$i('imSeedLock').checked?(Number($i('imSeed').value)||1):Math.floor(Math.random()*999999);
-    if(!$i('imSeedLock').checked)$i('imSeed').value=seedBase;
-    const ratioTxt={'1024x1024':'square 1:1','1280x720':'wide 16:9','720x1280':'portrait 9:16','1024x768':'4:3','768x1024':'portrait 3:4'}[$i('imRatio').value]||'';
-    const full=buildPrompt(p)+(ratioTxt?', '+ratioTxt+' aspect ratio':'');
-    /* Reference photo hai to sirf usi photo ka asal edit — ajnabi tasveer kabhi nahi */
-    const reference=refs.length?refs[0].dataUrl:'';
-    aborter=new AbortController();
-    setBusyUI(true,reference?'⏳ Editing your reference photo...':'⏳ Creating your image...');
-    $i('imGrid').innerHTML='';
-    let done=0;
-    try{
-      for(let n=0;n<count;n++){
-        const seed=seedBase+n;
-        const url=await apiImage(full+(count>1?', version '+(n+1):''),reference,aborter.signal);
-        imgDailyAdd(1);dailyNote();
-        const item={id:uid(),url,prompt:p,model:'MUZAMMIL AI',date:Date.now(),fav:false,
-          kind:reference?'edited':(mode==='variations'?'variation':'generated'),
-          settings:{style:$i('imStyle').value,ratio:$i('imRatio').value,quality:$i('imQuality').value,seed,negative:$i('imNeg').value,refStrength:$i('imRefStr').value,styleStrength:$i('imStyleStr').value},
-          reference:refs.map(r=>r.name+' ('+r.type+')').join(', ')};
-        recordImage(item);done++;if(window.__muzTrack)window.__muzTrack('image',p.length);
-        if(count===1)showResult(item,url);
-        else{
-          const fig=document.createElement('figure');
-          const im=document.createElement('img');im.src=url;im.alt=p;
-          im.onclick=()=>showResult(item,url);
-          const cap=document.createElement('figcaption');cap.textContent='Variation '+(n+1)+' — click to view larger';
-          fig.appendChild(im);fig.appendChild(cap);$i('imGrid').appendChild(fig);
-          if(n===0)showResult(item,url);
-        }
-      }
-      setBusyUI(false,'✅ '+done+' image(s) ready. '+imgDailyRemaining()+' left today.');
-    }catch(e){
-      const cancelled=aborter&&aborter.signal.aborted;
-      setBusyUI(false,'');
-      $i('imStatus').innerHTML='';
-      const span=document.createElement('span');
-      span.textContent=cancelled?'⏹ Generation cancelled.':
-        (e.quota?'❌ '+imgQuotaMsg(false):
-        '❌ '+(reference?'Your photo could not be edited. No unrelated image has been substituted. ':'The image could not be created. No substitute image has been given. ')+(e.name==='AbortError'?'It took too long (timeout).':e.message));
-      $i('imStatus').appendChild(span);
-      if(!cancelled&&!e.quota)p3btn($i('imStatus'),'↻ Retry',()=>generate(p));
-    }finally{aborter=null;dailyNote();}
-  }
-  $i('imGen').onclick=()=>generate();
-  $i('imCancel').onclick=()=>{if(aborter)aborter.abort();};
-  $i('imCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($i('imPrompt').value).catch(()=>{});toast('Prompt copied.');};
-  $i('imEnhance').onclick=async()=>{const p=$i('imPrompt').value.trim();if(!p){toast('Please enter a prompt first.');return;}
-    $i('imEnhance').textContent='⏳ Improving...';
-    try{const out=await aiText('Improve this image generation prompt. Reply with only the improved English prompt, detailed, no explanation:\n'+p);
-      if(out)$i('imPrompt').value=out;}catch{toast('The prompt could not be improved. Check your connection.');}
-    $i('imEnhance').textContent='✨ Improve Prompt (AI)';};
-
-  /* Edit tab */
-  $i('imEditFile').onchange=e=>{const f=e.target.files[0];if(!f)return;
-    const r=new FileReader();r.onload=()=>{editOriginal=String(r.result);editResult='';
-      $i('imResult').innerHTML='<img src="'+editOriginal+'" alt="Original">';
-      $i('imEditStatus').textContent='Original photo attached: '+f.name+' — it will be kept safe; edits are made on a new copy.';};
-    r.readAsDataURL(f);};
-  function showCompare(before,after){
-    $i('imCompare').classList.remove('hidden');
-    $i('cmpBefore').src=before;$i('cmpAfter').src=after;
-    const set=v=>{$i('cmpBefore').style.clipPath='inset(0 '+(100-v)+'% 0 0)';};
-    set(50);$i('cmpRange').value=50;
-    $i('cmpRange').oninput=()=>set($i('cmpRange').value);
-  }
-  function editedItem(dataUrl,label){
-    const item={id:uid(),url:dataUrl,prompt:label,model:'local-edit',date:Date.now(),fav:false,kind:'edited',
-      settings:{edit:$i('imEditOpt').value},reference:'uploaded photo'};
-    recordImage(item);showResult(item,dataUrl);showCompare(editOriginal,dataUrl);
-    $i('imEditStatus').textContent='✅ Edit ready. Your original photo is unchanged. Use the slider below to compare before and after.';
-  }
-  $i('imEditAI').onclick=async()=>{
-    if(!editOriginal){toast('Upload a photo first, or tap Edit on an image in History.');return;}
-    if(imgDailyRemaining()<1){$i('imEditStatus').textContent='❌ '+imgLimitMsg(false);toast(imgLimitMsg(false));return;}
-    const opt=$i('imEditOpt').value,extra=$i('imEditPrompt').value.trim();
-    const p=opt+(extra?': '+extra:'');
-    $i('imEditStatus').textContent='⏳ Editing your original photo — your face will stay the same...';
-    try{
-      const refSmall=await downscaleImage(editOriginal,1024);
-      const res=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p,reference:refSmall})});
-      const data=await res.json().catch(()=>({}));
-      if(!res.ok||!data.image){const e=new Error(data.error||'The edit failed.');e.quota=isQuotaErr(data,e.message);throw e;}
-      imgDailyAdd(1);dailyNote();
-      const small=await downscaleImage(data.image,1024);
-      const item={id:uid(),url:small,prompt:p,model:'MUZAMMIL AI',date:Date.now(),kind:'edited',settings:{edit:opt},reference:'uploaded photo'};
-      const list=images();list.unshift(item);saveImages(list);current=item;
-      showResult(item);showCompare(editOriginal,small);renderList();
-      $i('imEditStatus').textContent='✅ Edit ready — this is your original photo with only the requested change. Compare before and after below.';
-    }catch(e){
-      $i('imEditStatus').textContent=e.quota?'❌ '+imgQuotaMsg(false):'❌ '+e.message+' No unrelated image was substituted.';
-    }
-  };
-  $i('imEditLocal').onclick=()=>{
-    if(!editOriginal){toast('Please upload a photo first.');return;}
-    const opt=$i('imEditOpt').value;
-    const img=new Image();img.crossOrigin='anonymous';
-    img.onload=()=>{
-      const c=document.createElement('canvas'),ctx=c.getContext('2d');
-      let W=img.naturalWidth,H=img.naturalHeight;
-      const draw=(filter)=>{ctx.filter=filter||'none';ctx.drawImage(img,0,0,W,H);ctx.filter='none';};
-      if(opt.startsWith('Crop')){const s=Math.min(W,H);c.width=s;c.height=s;
-        ctx.drawImage(img,(W-s)/2,(H-s)/2,s,s,0,0,s,s);}
-      else if(opt.startsWith('Expand')){c.width=Math.round(W*1.4);c.height=Math.round(H*1.4);
-        ctx.filter='blur(30px)';ctx.drawImage(img,-W*0.2,-H*0.2,c.width,c.height);ctx.filter='none';
-        ctx.drawImage(img,W*0.2,H*0.2,W,H);}
-      else if(opt.startsWith('Upscale')){c.width=W*2;c.height=H*2;ctx.imageSmoothingQuality='high';
-        ctx.drawImage(img,0,0,c.width,c.height);}
-      else if(opt==='Blur Background'){c.width=W;c.height=H;
-        ctx.filter='blur(18px)';ctx.drawImage(img,0,0,W,H);ctx.filter='none';
-        ctx.save();ctx.beginPath();ctx.ellipse(W/2,H/2,W*0.32,H*0.42,0,0,Math.PI*2);ctx.clip();
-        ctx.drawImage(img,0,0,W,H);ctx.restore();}
-      else{c.width=W;c.height=H;
-        const filters={'Color Correction':'saturate(1.35) contrast(1.1)','Enhancement':'contrast(1.15) saturate(1.2) brightness(1.05)',
-          'Lighting Adjustment':'brightness(1.18) contrast(1.05)','Photo Restoration':'contrast(1.2) brightness(1.08) saturate(1.1) sepia(0.15)'};
-        draw(filters[opt]||'contrast(1.1) saturate(1.15)');}
-      editResult=c.toDataURL('image/jpeg',0.92);
-      editedItem(editResult,'Local edit: '+opt);
-    };
-    img.onerror=()=>toast('The photo could not be loaded. Please upload it again.');
-    img.src=editOriginal;
-  };
-
-  /* History / My Images list */
   function renderList(){
-    const box=$i('imList');if(!box)return;
-    let list=images();
-    if(mode==='mine'){
-      const q=($i('imMineSearch').value||'').toLowerCase(),f=$i('imMineFilter').value;
-      list=list.filter(i=>(!q||i.prompt.toLowerCase().includes(q))&&
-        (!f||(f==='fav'?i.fav:f==='downloaded'?i.downloaded:f==='saved'?i.saved:i.kind===f)));
-      list.sort((a,b)=>$i('imMineSort').value==='name'?a.prompt.localeCompare(b.prompt):b.date-a.date);
-    }else{
-      const q=($i('imHistSearch')?$i('imHistSearch').value:'').toLowerCase();
-      const d=$i('imHistDate')?$i('imHistDate').value:'',m=$i('imHistModel')?$i('imHistModel').value:'';
-      const now=Date.now();
-      list=list.filter(i=>(!q||i.prompt.toLowerCase().includes(q))&&(!m||i.model===m)&&
-        (!d||(d==='today'?now-i.date<86400000:now-i.date<7*86400000)));
-    }
-    box.innerHTML=list.length?'':'<p class="note">No images found. Create your first image in the Create tab.</p>';
+    const box=$i('imList');const list=images();
+    box.innerHTML=list.length?'':'<p class="note">No images yet. Create your first image above.</p>';
     list.forEach(i=>{
       const fig=document.createElement('figure');
-      const img=document.createElement('img');img.src=i.url;img.alt=i.prompt;img.loading='lazy';
-      img.onclick=()=>showResult(i,i.url);
-      const cap=document.createElement('figcaption');
-      cap.textContent=(i.fav?'⭐ ':'')+i.prompt.slice(0,50)+' · '+(i.model||'')+' · '+new Date(i.date).toLocaleDateString();
-      const row=document.createElement('div');row.className='row wrap';
-      fig.appendChild(img);fig.appendChild(cap);fig.appendChild(row);
-      p3btn(row,'⬇',async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(i.url)).blob());markItem(i.id,{downloaded:true});}catch{window.open(i.url,'_blank');}});
-      p3btn(row,i.fav?'⭐':'☆',()=>{markItem(i.id,{fav:!i.fav});renderList();});
-      p3btn(row,'💾 Library',()=>{window.addToLibrary({name:i.prompt.slice(0,40)||'image',type:'image',url:i.url,
-        content:'Prompt: '+i.prompt+'\nModel: '+i.model+'\nDate: '+new Date(i.date).toISOString()+'\nSettings: '+JSON.stringify(i.settings||{})});
-        markItem(i.id,{saved:true});toast('Saved to your Library.');});
-      p3btn(row,'↻ Regenerate',()=>{showTab('create');$i('imPrompt').value=i.prompt;generate(i.prompt);});
-      p3btn(row,'✏️ Edit',()=>{showTab('edit');editOriginal=i.url;$i('imEditPrompt').value=i.prompt;
-        $i('imResult').innerHTML='<img src="'+i.url+'" alt="Original">';});
-      p3btn(row,'🔀 Variation',()=>{showTab('variations');$i('imPrompt').value=i.prompt;$i('imCount').value='3';if(i.url&&i.url.startsWith('data:image/')){refs=[{id:uid(),name:'variation source',dataUrl:i.url,type:'Face Reference'}];store.set('muz_refs',refs);renderRefs();}generate(i.prompt);});
-      p3btn(row,'🗑',async()=>{if(await askConfirm('Delete this image?')){saveImages(images().filter(x=>x.id!==i.id));renderList();}});
-      box.appendChild(fig);
+      const img=document.createElement('img');img.src=i.url;img.alt=i.prompt||'';img.loading='lazy';
+      img.onclick=()=>showResult(i);
+      const cap=document.createElement('figcaption');cap.textContent=(i.prompt||'').slice(0,50);
+      fig.appendChild(img);fig.appendChild(cap);box.appendChild(fig);
     });
   }
-  ['imHistSearch','imMineSearch'].forEach(id=>$i(id).oninput=renderList);
-  ['imHistDate','imHistModel','imMineFilter','imMineSort'].forEach(id=>$i(id).onchange=renderList);
-  showTab('create');
+  renderList();
+
+  $i('imPhoto').onchange=e=>{
+    const f=e.target.files[0];if(!f)return;
+    const r=new FileReader();
+    r.onload=()=>{myPhoto=String(r.result);
+      $i('imResult').innerHTML='<img src="'+myPhoto+'" alt="My photo">';
+      $i('imActions').innerHTML='';
+      $i('imStatus').textContent='✅ Your photo is ready. Now write what change you want above, then tap "Edit My Photo".';};
+    r.readAsDataURL(f);
+  };
+
+  async function run(prompt,reference){
+    if(busy)return;
+    if(imgDailyRemaining()<1){$i('imStatus').textContent='❌ '+imgLimitMsg(false);toast(imgLimitMsg(false));dailyNote();return;}
+    busy=true;
+    $i('imGen').disabled=true;$i('imEdit').disabled=true;
+    $i('imStatus').textContent=reference?'⏳ Editing your photo — your face will stay the same...':'⏳ Creating your image...';
+    try{
+      const refSmall=reference?await downscaleImage(reference,1024):'';
+      const res=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({prompt,reference:refSmall})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok||!data.image){const e=new Error(data.error||'The image could not be created.');e.quota=isQuotaErr(data,e.message);throw e;}
+      imgDailyAdd(1);dailyNote();
+      const url=await downscaleImage(data.image,1024);
+      const item={id:uid(),url,prompt,model:'MUZAMMIL AI',date:Date.now(),kind:reference?'edited':'generated'};
+      const list=images();list.unshift(item);saveImages(list);
+      showResult(item);renderList();
+      $i('imStatus').textContent='✅ Done. '+imgDailyRemaining()+' left today.';
+    }catch(e){
+      $i('imStatus').textContent=e.quota?'❌ '+imgQuotaMsg(false):
+        '❌ '+(reference?'Your photo could not be edited. No unrelated image has been substituted. ':'The image could not be created. No substitute image has been given. ')+e.message;
+    }finally{busy=false;$i('imGen').disabled=false;$i('imEdit').disabled=false;dailyNote();}
+  }
+
+  $i('imGen').onclick=()=>{
+    const p=$i('imPrompt').value.trim();
+    if(!p){toast('Please write what image you want first.');$i('imPrompt').focus();return;}
+    run(p,'');
+  };
+  $i('imEdit').onclick=()=>{
+    if(!myPhoto){toast('Please upload your photo first.');return;}
+    const p=$i('imPrompt').value.trim()||'Change the background to a beautiful place, keep the same person and face';
+    run(p,myPhoto);
+  };
 };
 
 
