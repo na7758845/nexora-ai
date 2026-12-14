@@ -9,7 +9,7 @@
 <meta name="description" content="MUZAMMIL AI — a fast, professional AI chat website. Ask anything in Urdu, Roman Urdu or English.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=42">
+<link rel="stylesheet" href="styles.css?v=43">
 </head>
 <body>
 <div class="app">
@@ -39,7 +39,6 @@
       <button type="button" data-page="documents">&#128196; Documents</button>
       <button type="button" data-page="account">&#128100; Account</button>
       <button type="button" data-page="settings">&#9881; Settings</button>
-      <button type="button" id="adminSideBtn">🔐 Admin Dashboard</button>
     </nav>
 <div class="search-box">
       <input id="searchInput" type="search" placeholder="Search chats..." aria-label="Search chats">
@@ -52,7 +51,6 @@
       <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Checking...</span></div>
       <div class="footer-btns">
         <button id="themeBtn" type="button" title="Light / Dark">Theme</button>
-        <button id="exportBtn" type="button" title="Download this chat">Export</button>
         <button id="clearBtn" type="button" title="Delete all chats">Clear All</button>
       </div>
       <div class="made-by">Made by Muzammil Ahmed</div><div class="legal-links"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms</a></div>
@@ -110,8 +108,7 @@
         <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
         <input id="docInput" type="file" accept=".pdf,.doc,.docx,.txt,.md,.csv,.xls,.xlsx,.ppt,.pptx" hidden>
         <textarea id="input" rows="1" maxlength="8000"
-          placeholder="Ask chat"></textarea>
-        <button id="webBtn" type="button" aria-label="Web search" title="Web search with sources">&#127760;</button>
+          placeholder="Message MUZAMMIL AI"></textarea>
         <button id="micBtn" type="button" aria-label="Speak with your voice" title="Voice input">&#127908;</button>
         <button id="sendBtn" type="button" aria-label="Send">&#10148;</button>
         <button id="voiceBtn" type="button" aria-label="Voice call" title="Voice call">&#128222;</button>
@@ -156,6 +153,6 @@
       <button id="callClose" type="button" aria-label="End call">&#10005;</button>
     </div>
   </div>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>

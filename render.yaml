@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: nexora-ai
+    name: muzammil-ai
     runtime: node
     plan: free
     buildCommand: npm install

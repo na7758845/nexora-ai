@@ -9,7 +9,7 @@ streaming جواب (جواب لفظ بہ لفظ آتا ہے)، موبائل پر
 ## Features
 - Professional purple/blue design, dark + light theme
 - Sidebar میں chat history (browser کے `localStorage` میں محفوظ), search, delete
-- New Chat, Export chat (`.txt` download), Clear All
+- New Chat, Clear All
 - Streaming AI جواب + Stop بٹن + Copy بٹن
 - اردو، Roman Urdu اور English — جس زبان میں سوال، اسی میں جواب
 - API key صرف server پر (`.env`)، browser میں کبھی نہیں جاتی
@@ -41,7 +41,7 @@ streaming جواب (جواب لفظ بہ لفظ آتا ہے)، موبائل پر
 
 ## فائلز
 ```
-nexora-ai/
+muzammil-ai/
 ├── server.js              # Node.js server + AI chat API
 ├── package.json
 ├── .env.example           # settings کی مثال (copy کر کے .env بنائیں)

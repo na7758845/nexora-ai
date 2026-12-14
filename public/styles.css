@@ -394,3 +394,16 @@ body.thinking
 .legal-links{font-size:12px;margin-top:4px}.legal-links a{color:inherit;opacity:.75}
 .file-chip{display:inline-block;padding:8px 12px;border:1px solid var(--border,#333);border-radius:12px}
 .bubble a{color:#7dd3fc;word-break:break-all}
+#toastBox{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;width:min(92vw,480px);pointer-events:none}
+.toast{background:#1f2937;color:#fff;padding:12px 16px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.4);opacity:0;transform:translateY(8px);transition:.25s;font-size:14px;text-align:center;max-width:100%}
+.toast.show{opacity:1;transform:none}
+.app-modal{position:fixed;inset:0;z-index:210;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px}
+.app-modal .modal-box{max-width:420px;width:100%}
+.modal-msg{white-space:pre-line;margin:0 0 14px}
+.modal-btns{justify-content:flex-end;gap:10px;margin-top:14px}
+.listen-overlay{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:190;background:#111827;color:#fff;padding:12px 20px;border-radius:999px;box-shadow:0 8px 30px rgba(0,0,0,.45);font-size:15px;animation:avatarIdle 1.2s ease-in-out infinite;pointer-events:none;white-space:nowrap}
+.listen-overlay.hidden{display:none!important}
+.composer{width:100%;box-sizing:border-box}
+.composer textarea{flex:1 1 auto;min-width:0;width:100%}
+.composer button{flex:0 0 auto}
+@media(max-width:640px){.composer{gap:6px;padding:6px}.composer button{min-width:40px;height:40px;padding:0 8px}}

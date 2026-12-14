@@ -1,1 +1,16 @@
-{"description":"NEXORA AI — Professional AI Chat Website","engines":{"node":">=18"},"license":"MIT","main":"server.js","name":"nexora-ai","scripts":{"check":"node --check server.js && node --check public/app.js","dev":"node --watch server.js","start":"node server.js"},"type":"commonjs","version":"1.0.0"}
+{
+  "description": "MUZAMMIL AI \u2014 Professional AI Chat Website",
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "main": "server.js",
+  "name": "muzammil-ai",
+  "scripts": {
+    "check": "node --check server.js && node --check public/app.js",
+    "dev": "node --watch server.js",
+    "start": "node server.js"
+  },
+  "type": "commonjs",
+  "version": "1.0.0"
+}

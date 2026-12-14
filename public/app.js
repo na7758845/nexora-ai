@@ -10,8 +10,16 @@ const els = {
   modeLabel: $('modeLabel'),
 };
 
-const STORE_KEY = 'nexora_chats_v1';
-const THEME_KEY = 'nexora_theme';
+
+/* In-app toast + modal (no browser popups) */
+function toast(msg){let box=document.getElementById('toastBox');if(!box){box=document.createElement('div');box.id='toastBox';document.body.appendChild(box);}const d=document.createElement('div');d.className='toast';d.textContent=msg;box.appendChild(d);setTimeout(()=>{d.classList.add('show');},10);setTimeout(()=>{d.classList.remove('show');setTimeout(()=>d.remove(),300);},3400);}
+function askModal(msg,withInput,defVal){return new Promise(resolve=>{const ov=document.createElement('div');ov.className='modal app-modal';ov.innerHTML='<div class="modal-box"><p class="modal-msg"></p>'+(withInput?'<input class="pinput modal-input" type="text">':'')+'<div class="row modal-btns"><button type="button" class="pbtn modal-cancel">Cancel</button><button type="button" class="pbtn primary modal-ok">OK</button></div></div>';ov.querySelector('.modal-msg').textContent=msg;document.body.appendChild(ov);const inp=ov.querySelector('.modal-input');if(inp){inp.value=defVal||'';setTimeout(()=>inp.focus(),50);}const done=v=>{ov.remove();resolve(v);};ov.querySelector('.modal-ok').onclick=()=>done(withInput?inp.value:true);ov.querySelector('.modal-cancel').onclick=()=>done(withInput?null:false);ov.addEventListener('click',e=>{if(e.target===ov)done(withInput?null:false);});if(inp)inp.addEventListener('keydown',e=>{if(e.key==='Enter')done(inp.value);});});}
+function askConfirm(msg){return askModal(msg,false);}
+function askPrompt(msg,defVal){return askModal(msg,true,defVal);}
+
+const STORE_KEY = 'muzammil_chats_v1';
+const OLD_STORE_KEY = ['nex','ora_chats_v1'].join('');
+const THEME_KEY = 'muzammil_theme';
 let chats = loadChats();
 let activeId = null; /* har dafa khulne par nayi chat, purani side wali patti mein */
 let aborter = null;
@@ -22,7 +30,7 @@ let callMuted = false;
 
 function loadChats() {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY) || localStorage.getItem(OLD_STORE_KEY) || '[]'); if(!localStorage.getItem(STORE_KEY)&&localStorage.getItem(OLD_STORE_KEY)){localStorage.setItem(STORE_KEY,localStorage.getItem(OLD_STORE_KEY));localStorage.removeItem(OLD_STORE_KEY);}
     return Array.isArray(raw) ? raw.filter((c) => c && c.id && Array.isArray(c.messages)) : [];
   } catch { return []; }
 }
@@ -165,7 +173,7 @@ function messageEl(role, content, idx, msg) {
       const mkB = (label, fn) => { const b=document.createElement('button'); b.type='button'; b.textContent=label; b.onclick=()=>fn(b); row.appendChild(b); };
       mkB('⬇ Download', () => { const a=document.createElement('a'); a.href=msg.image; a.download='muzammil-ai-image.jpg'; a.click(); });
       mkB('💾 Library', (b) => { if(window.addToLibrary) window.addToLibrary({name:'Chat image '+(msg.prompt||'').slice(0,40),type:'image',dataUrl:msg.image,url:msg.image}); b.textContent='💾 Saved ✓'; });
-      mkB('✏️ Edit', () => { attachedImage = msg.image; els.preview.innerHTML='<img alt="Photo" src="'+msg.image+'">'; els.preview.classList.remove('hidden'); els.input.placeholder='Tell me what to change. Example: change the background to a beach'; els.input.focus(); });
+      mkB('✏️ Edit', () => { attachedImage = msg.image; els.preview.innerHTML='<img alt="Photo" src="'+msg.image+'">'; els.preview.classList.remove('hidden'); els.input.placeholder='Message MUZAMMIL AI'; els.input.focus(); });
       mkB('🔀 Another Version', () => { attachedImage = msg.image; els.input.value='Create another version of this image in a slightly different style'; sendMessage(); });
       mkB('↻ Regenerate', () => { els.input.value='Create an image: '+(msg.prompt||''); sendMessage(); });
       mkB('⛶ Full Screen', () => { const z=$('zoomImg'); if(z){z.src=msg.image; $('zoomModal').classList.remove('hidden');} });
@@ -245,24 +253,13 @@ function newChat() {
 $('newChatBtn').addEventListener('click', newChat);
 $('topNewBtn').addEventListener('click', newChat);
 
-$('clearBtn').addEventListener('click', () => {
+$('clearBtn').addEventListener('click', async () => {
   if (!chats.length) return;
-  if (!confirm('Delete all chats? This cannot be undone.')) return;
+  if (!(await askConfirm('Delete all chats? This cannot be undone.'))) return;
   chats = []; activeId = null;
   saveChats(); renderHistory(); renderMessages();
 });
 
-$('exportBtn').addEventListener('click', () => {
-  const chat = activeChat();
-  if (!chat || !chat.messages.length) { alert('Open a chat first, then export it.'); return; }
-  const text = 'MUZAMMIL AI Chat\n==============\n\n' +
-    chat.messages.map((m) => (m.role === 'user' ? 'You: ' : 'MUZAMMIL AI: ') + m.content).join('\n\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-  a.download = 'nexora-ai-chat.txt';
-  a.click();
-  URL.revokeObjectURL(a.href);
-});
 
 document.querySelectorAll('.card').forEach((card) => {
   card.addEventListener('click', () => {
@@ -414,7 +411,7 @@ async function generateChatImage(prompt, reference, bubble) {
 async function sendMessage() {
   const text = els.input.value.trim() || (attachedImage ? 'Look at this image and tell me what is in it.' : '');
   if (!text || aborter) return;
-  if (localStorage.getItem('muz_suspended')==='1') { alert('This account has been suspended by the owner in this browser. Chat is disabled.'); return; }
+  if (localStorage.getItem('muz_suspended')==='1') { toast('This account has been suspended by the owner in this browser. Chat is disabled.'); return; }
   if (window.__muzTrack) window.__muzTrack('chat', text.length);
   const img = attachedImage; attachedImage = ''; const pdf = attachedPdf; attachedPdf=''; if (els.preview) { els.preview.innerHTML=''; els.preview.classList.add('hidden'); }
   els.input.value = '';
@@ -454,7 +451,7 @@ async function sendMessage() {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: buildPayload(chat), voice: voiceMode, search: promptMode==='web', pdf: pdf||undefined }),
+      body: JSON.stringify({ messages: buildPayload(chat), voice: voiceMode, pdf: pdf||undefined }),
       signal: aborter.signal,
     });
     if (!res.ok) {
@@ -533,7 +530,6 @@ fetch('/api/health')
   })
   .catch(() => { els.statusText.textContent = 'Cannot reach the server'; });
 
-const _wb=$('webBtn'); if(_wb)_wb.addEventListener('click',()=>{promptMode=promptMode==='web'?'':'web';_wb.classList.toggle('active-mode',promptMode==='web');_wb.title=promptMode==='web'?'Web search ON (answers include sources)':'Web search with sources';els.input.focus();});
 (function importShared(){try{const m=location.hash.match(/#share=([A-Za-z0-9\-_]+)/);if(!m)return;const data=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));if(!data||!Array.isArray(data.messages))return;const c={id:uid(),title:(data.title||'Shared chat').slice(0,60),messages:data.messages.filter(x=>x&&typeof x.content==='string').map(x=>({role:x.role==='assistant'?'assistant':'user',content:x.content.slice(0,8000)})),createdAt:Date.now()};chats.unshift(c);activeId=c.id;saveChats();history.replaceState(null,'',location.pathname+location.search);}catch{}})();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}
 renderHistory();
@@ -544,15 +540,15 @@ els.input.focus();
 (function initVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!els.mic) return;
-  function setStatus(t){ const s=$('callStatus'); if(s&&voiceMode)s.textContent=t; els.input.placeholder=t; }
-  if (!SR) { els.mic.addEventListener('click',()=>{setStatus('Open this in Chrome or Edge to use voice.');alert('Open this link in Chrome or Edge to use voice.');}); return; }
+  function setStatus(t){ const s=$('callStatus'); if(s&&voiceMode)s.textContent=t; els.input.placeholder='Message MUZAMMIL AI'; let ov=document.getElementById('listenOverlay'); if(!ov){ov=document.createElement('div');ov.id='listenOverlay';ov.className='listen-overlay hidden';document.body.appendChild(ov);} ov.textContent='🎙️ '+t; ov.classList.remove('hidden'); clearTimeout(ov._t); ov._t=setTimeout(()=>ov.classList.add('hidden'),4000); } function hideListen(){const ov=document.getElementById('listenOverlay');if(ov)ov.classList.add('hidden'); els.input.placeholder='Message MUZAMMIL AI';}
+  if (!SR) { els.mic.addEventListener('click',()=>{setStatus('Open this in Chrome or Edge to use voice.');toast('Open this link in Chrome or Edge to use voice.');}); return; }
   const rec = new SR();
   rec.lang = localStorage.getItem('voice_lang') || 'ur-PK';
   rec.interimResults = true;
   let listening=false;
   rec.onresult=(e)=>{let text='';let final=false;for(const r of e.results){text+=r[0].transcript;if(r.isFinal)final=true;}els.input.value=text;els.input.dispatchEvent(new Event('input'));if(final&&voiceMode){try{rec.stop();}catch{}}};
-  rec.onend=()=>{listening=false;els.mic.classList.remove('listening');if(voiceMode&&els.input.value.trim())sendMessage();};
-  rec.onerror=(e)=>{listening=false;els.mic.classList.remove('listening');
+  rec.onend=()=>{hideListen();listening=false;els.mic.classList.remove('listening');if(voiceMode&&els.input.value.trim())sendMessage();};
+  rec.onerror=(e)=>{hideListen();listening=false;els.mic.classList.remove('listening');
     if(e.error==='not-allowed'||e.error==='service-not-allowed'){setStatus('Microphone permission denied. Please tap Allow.');}
     else if(e.error==='language-not-supported'){rec.lang='en-US';localStorage.setItem('voice_lang','en-US');try{rec.start();listening=true;els.mic.classList.add('listening');}catch{}}
     else if(e.error==='no-speech'){setStatus('No speech detected. Please try again.');}
@@ -560,7 +556,7 @@ els.input.focus();
   window.__stopRec=()=>{try{rec.abort();}catch{}listening=false;els.mic.classList.remove('listening');};
   els.mic.addEventListener('click',async()=>{
     if(listening){rec.stop();return;}
-    try{ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());} }catch{setStatus('Microphone permission denied. Please tap Allow.');alert('Microphone permission denied. Please tap Allow in your browser.');return;}
+    try{ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());} }catch{setStatus('Microphone permission denied. Please tap Allow.');toast('Microphone permission denied. Please tap Allow in your browser.');return;}
     rec.lang=localStorage.getItem('voice_lang')||'ur-PK';
     try{rec.start();listening=true;els.mic.classList.add('listening');setStatus('Listening, please speak...');if(window.__muzTrack)window.__muzTrack('voice',0);}catch{}
   });
@@ -578,7 +574,7 @@ if (els.plus && els.file) {
     else if (k === 'documents') $('docInput').click();
     else if (k === 'create-image') document.querySelector('[data-page=images]').click();
     else if (k === 'library') openLibraryPicker();
-    else if (k === 'reference') { $('photoInput').click(); els.input.placeholder='Photo attached — tell me what to edit. Example: change the background'; }
+    else if (k === 'reference') { $('photoInput').click(); els.input.placeholder='Message MUZAMMIL AI'; }
     else if (k === 'drawing') openDrawing();
   }));
   ['photoInput','cameraInput','docInput'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', () => { if (el.files && el.files[0]) handleAttachFile(el.files[0]); }); });
@@ -630,7 +626,7 @@ if (els.plus && els.file) {
       m.querySelector('#drawClose').onclick = () => m.classList.add('hidden');
       m.querySelector('#drawClear').onclick = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); };
       m.querySelector('#drawAttach').onclick = () => { attachedImage = cv.toDataURL('image/png'); els.preview.innerHTML = '<img alt="Drawing" src="' + attachedImage + '">'; els.preview.classList.remove('hidden'); m.classList.add('hidden'); els.input.focus(); };
-      m.querySelector('#drawSave').onclick = () => { if (window.addToLibrary) window.addToLibrary({ name: 'Drawing ' + new Date().toLocaleString(), type: 'image', dataUrl: cv.toDataURL('image/png') }); alert('Drawing saved to your Library.'); };
+      m.querySelector('#drawSave').onclick = () => { if (window.addToLibrary) window.addToLibrary({ name: 'Drawing ' + new Date().toLocaleString(), type: 'image', dataUrl: cv.toDataURL('image/png') }); toast('Drawing saved to your Library.'); };
     }
     m.classList.remove('hidden');
   }
@@ -646,13 +642,13 @@ if (els.plus && els.file) {
     } else if (/\.(txt|md|csv)$/i.test(f.name) || f.type.startsWith('text/')) {
       f.text().then(t=>{ els.input.value = (els.input.value+'\n\n[File: '+f.name+']\n'+t.slice(0,6000)).trim(); autoGrow(); els.input.focus(); if(window.addToLibrary) window.addToLibrary({name:f.name,type:'document',content:t.slice(0,200000)}); });
     } else if (/\.pdf$/i.test(f.name) || f.type==='application/pdf') {
-      if(f.size>10*1024*1024){alert('This PDF is too large (max 10 MB). Please send a smaller PDF.');return;}
+      if(f.size>10*1024*1024){toast('This PDF is too large (max 10 MB). Please send a smaller PDF.');return;}
       const r = new FileReader();
       r.onload = () => { attachedPdf=String(r.result||''); els.preview.innerHTML='<span class="file-chip">📄 '+f.name+' — ask your question about this PDF</span>'; els.preview.classList.remove('hidden'); if(!els.input.value.trim())els.input.value='Summarize this PDF and list the key points.'; autoGrow(); els.input.focus(); };
-      r.onerror=()=>alert('Could not read this PDF. Please try another file.');
+      r.onerror=()=>toast('Could not read this PDF. Please try another file.');
       r.readAsDataURL(f);
     } else {
-      alert('This file type cannot be analyzed directly yet. Please send a PDF, image, .txt, .md or .csv file, or paste the text.');
+      toast('This file type cannot be analyzed directly yet. Please send a PDF, image, .txt, .md or .csv file, or paste the text.');
       if(window.addToLibrary){const r=new FileReader();r.onload=()=>window.addToLibrary({name:f.name,type:'document',dataUrl:String(r.result||'')});r.readAsDataURL(f);}
     }
   }
@@ -730,7 +726,7 @@ $('modelSelect').addEventListener('change', (e) => {
 /* ================= MUZAMMIL AI Platform pages ================= */
 (function platform(){
 const panel=$('pagePanel');
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{alert('Storage is full. Delete something from your Library.')}}};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{toast('Storage is full. Delete something from your Library.')}}};
 const esc=escapeHtml;
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
 function openPage(name){ if(name==='home'){panel.classList.add('hidden');document.querySelector('.chat-wrap').classList.remove('hidden');document.querySelector('.composer-area').style.display='';document.querySelector('.chat-wrap').style.display='';closeSidebar();return;}
@@ -744,25 +740,24 @@ window.addToLibrary=function(item){const lib=store.get('muz_library',[]);lib.uns
 
 /* chat toolbar */
 if($('tempChatBtn'))$('tempChatBtn').onclick=()=>{window.__tempNext=true;activeId=null;renderMessages();renderHistory();$('modeNote').textContent='Temporary Chat is on — this chat will not be saved.';els.input.focus();};
-if($('webSearchBtn'))$('webSearchBtn').onclick=()=>{promptMode=promptMode==='web'?'':'web';$('modeNote').textContent=promptMode?'Web Search mode is on (no live web access — the AI will use its knowledge and suggest sources)':'';els.input.focus();};
 if($('deepResearchBtn'))$('deepResearchBtn').onclick=()=>{promptMode=promptMode==='deep'?'':'deep';$('modeNote').textContent=promptMode?'Deep Research mode is on — you will get a report-style answer':'';els.input.focus();};
 if($('shareChatBtn'))$('shareChatBtn').onclick=async()=>{const c=activeChat();const text=c?c.messages.map(m=>(m.role==='user'?'You: ':'MUZAMMIL AI: ')+m.content).join('\n\n'):location.href;
-  if(navigator.share)await navigator.share({title:'MUZAMMIL AI Chat',text}).catch(()=>{});else{await navigator.clipboard.writeText(text).catch(()=>{});alert('Chat copied.');}};
+  if(navigator.share)await navigator.share({title:'MUZAMMIL AI Chat',text}).catch(()=>{});else{await navigator.clipboard.writeText(text).catch(()=>{});toast('Chat copied.');}};
 window.chatOptions=async function(chat){
-  const choice=prompt('Chat: '+chat.title+'\n\nEnter a number:\n1 Rename\n2 '+(chat.pinned?'Unpin':'Pin')+'\n3 Archive\n4 Delete\n5 Add to a project\n6 Export');
+  const choice=await askPrompt('Chat: '+chat.title+'\n\nEnter a number:\n1 Rename\n2 '+(chat.pinned?'Unpin':'Pin')+'\n3 Archive\n4 Delete\n5 Add to a project');
   if(!choice)return;
-  if(choice==='1'){const t=prompt('New name:',chat.title);if(t&&t.trim())chat.title=t.trim();}
+  if(choice==='1'){const t=await askPrompt('New name:',chat.title);if(t&&t.trim())chat.title=t.trim();}
   else if(choice==='2')chat.pinned=!chat.pinned;
   else if(choice==='3')chat.archived=true;
-  else if(choice==='4'){if(!confirm('Delete this chat?'))return;chats=chats.filter(c=>c.id!==chat.id);if(activeId===chat.id)activeId=null;}
-  else if(choice==='5'){const ps=store.get('muz_projects',[]);if(!ps.length){alert('Create a project on the Projects page first.');return;}
-    const n=prompt(ps.map((p,i)=>(i+1)+' '+p.name).join('\n'));const p=ps[Number(n)-1];if(p){chat.projectId=p.id;p.chats=[...new Set([...(p.chats||[]),chat.id])];store.set('muz_projects',ps);alert('Chat added to the project.');}}
-  else if(choice==='7'){const data={title:chat.title,messages:chat.messages.map(m=>({role:m.role,content:m.content}))};const enc=btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');const url=location.origin+location.pathname+'#share='+enc;if(url.length>60000){alert('This chat is too long for a share link. Use Export instead.');return;}if(navigator.share)await navigator.share({title:'MUZAMMIL AI Chat',url}).catch(()=>{});else{await navigator.clipboard.writeText(url).catch(()=>{});alert('Share link copied. Anyone with this link can read this chat.');}return;}
+  else if(choice==='4'){if(!(await askConfirm('Delete this chat?')))return;chats=chats.filter(c=>c.id!==chat.id);if(activeId===chat.id)activeId=null;}
+  else if(choice==='5'){const ps=store.get('muz_projects',[]);if(!ps.length){toast('Create a project on the Projects page first.');return;}
+    const n=await askPrompt(ps.map((p,i)=>(i+1)+' '+p.name).join('\n'));const p=ps[Number(n)-1];if(p){chat.projectId=p.id;p.chats=[...new Set([...(p.chats||[]),chat.id])];store.set('muz_projects',ps);toast('Chat added to the project.');}}
+  else if(choice==='6'){const data={title:chat.title,messages:chat.messages.map(m=>({role:m.role,content:m.content}))};const enc=btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');const url=location.origin+location.pathname+'#share='+enc;if(url.length>60000){toast('This chat is too long for a share link.');return;}if(navigator.share)await navigator.share({title:'MUZAMMIL AI Chat',url}).catch(()=>{});else{await navigator.clipboard.writeText(url).catch(()=>{});toast('Share link copied. Anyone with this link can read this chat.');}return;}
   else if(choice==='6'){download((chat.title||'chat')+'.txt',new Blob([chat.messages.map(m=>(m.role==='user'?'You: ':'MUZAMMIL AI: ')+m.content).join('\n\n')],{type:'text/plain'}));return;}
   else return;
   saveChats();renderHistory();renderMessages();
 };
-$('chatMenuBtn').onclick=()=>{const c=activeChat();if(c)window.chatOptions(c);else alert('Open or start a chat first.');};
+$('chatMenuBtn').onclick=()=>{const c=activeChat();if(c)window.chatOptions(c);else toast('Open or start a chat first.');};
 
 /* ---------- Images Studio ---------- */
 function pageImages(){
@@ -790,7 +785,7 @@ function pageImages(){
   let refName='';
   $('imgRef').onchange=e=>{const f=e.target.files[0];if(!f)return;refName=f.name;const r=new FileReader();r.onload=()=>{$('imgRefPrev').innerHTML=`<img class="ref-prev" src="${r.result}">`;window.addToLibrary({name:f.name,type:'image',dataUrl:String(r.result)});};r.readAsDataURL(f);};
   $('imgGen').onclick=()=>{
-    const p=$('imgPrompt').value.trim();if(!p){alert('Please describe the image first.');return;}
+    const p=$('imgPrompt').value.trim();if(!p){toast('Please describe the image first.');return;}
     const [w,h]=$('imgRatio').value.split('x');
     const full=`${$('imgEdit').value?$('imgEdit').value+': ':''}${p}, ${$('imgStyle').value}${$('imgQuality').value}${refName?', based on reference photo':''}`;
     const count=Number($('imgCount').value)||1, scale=Number($('imgRes').value)||1;
@@ -814,7 +809,7 @@ function pageImages(){
       $('imgActions').innerHTML='';
       const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn';b.textContent=t;b.onclick=fn;$('imgActions').appendChild(b);};
       mk('⬇ Download',async()=>{try{const r=await fetch(url);download('muzammil-ai-image.jpg',await r.blob());}catch{window.open(url,'_blank');}});
-      mk('💾 Save to Library',()=>{window.addToLibrary({name:p.slice(0,40)||'image',type:'image',url});alert('Saved to your Library.');});
+      mk('💾 Save to Library',()=>{window.addToLibrary({name:p.slice(0,40)||'image',type:'image',url});toast('Saved to your Library.');});
       mk('🔀 Variation',()=>$('imgGen').click());
       pageImagesRefreshHist();
     };
@@ -828,8 +823,8 @@ function pageImages(){
     $('imgTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
     const t=b.dataset.tab;
     if(t==='create'){$('imgEdit').value='';$('imgPrompt').focus();window.scrollTo(0,0);panel.scrollTop=0;}
-    else if(t==='edit'){$('imgEdit').value='Change the background';$('imgRef').focus();alert('Choose a reference photo, select an edit option, then tap Create Image.');}
-    else if(t==='variations'){$('imgEdit').value='Create a variation';$('imgCount').value='4';alert('Variation mode: 4 images will be created. Enter a prompt and tap Create Image.');}
+    else if(t==='edit'){$('imgEdit').value='Change the background';$('imgRef').focus();toast('Choose a reference photo, select an edit option, then tap Create Image.');}
+    else if(t==='variations'){$('imgEdit').value='Create a variation';$('imgCount').value='4';toast('Variation mode: 4 images will be created. Enter a prompt and tap Create Image.');}
     else if(t==='history'||t==='mine'){$('imgHist').scrollIntoView({behavior:'smooth'});}
     else if(t==='reference'){$('imgRef').click();}
   });
@@ -865,9 +860,9 @@ function pageLibrary(){
       mk('⬇',async()=>{if(i.url){try{download(i.name+'.jpg',await(await fetch(i.url)).blob());}catch{window.open(i.url,'_blank');}}
         else if(i.dataUrl){const a=document.createElement('a');a.href=i.dataUrl;a.download=i.name;a.click();}
         else download(i.name+'.txt',new Blob([i.content||''],{type:'text/plain'}));});
-      mk('Rename',()=>{const n=prompt('New name:',i.name);if(n){i.name=n;store.set('muz_library',lib);render();}});
-      mk('Folder',()=>{const fo=store.get('muz_folders',[]);const n=prompt('Enter a folder name'+(fo.length?' ('+fo.join(', ')+')':''),i.folder||'');if(n!==null){i.folder=n;if(n&&!fo.includes(n)){fo.push(n);store.set('muz_folders',fo);}store.set('muz_library',lib);render();}});
-      mk('🗑',()=>{if(confirm('Delete this item?')){lib=lib.filter(x=>x.id!==i.id);store.set('muz_library',lib);render();}});
+      mk('Rename',async()=>{const n=await askPrompt('New name:',i.name);if(n){i.name=n;store.set('muz_library',lib);render();}});
+      mk('Folder',async()=>{const fo=store.get('muz_folders',[]);const n=await askPrompt('Enter a folder name'+(fo.length?' ('+fo.join(', ')+')':''),i.folder||'');if(n!==null){i.folder=n;if(n&&!fo.includes(n)){fo.push(n);store.set('muz_folders',fo);}store.set('muz_library',lib);render();}});
+      mk('🗑',async()=>{if(await askConfirm('Delete this item?')){lib=lib.filter(x=>x.id!==i.id);store.set('muz_library',lib);render();}});
       $('libList').appendChild(d);
     });
     const arch=chats.filter(c=>c.archived);
@@ -877,10 +872,10 @@ function pageLibrary(){
   };
   $('libSearch').oninput=render;$('libFilter').onchange=render;$('libSort').onchange=render;
   $('libUpload').onchange=e=>{const f=e.target.files[0];if(!f)return;const type=f.type.startsWith('image/')?'image':f.type.includes('pdf')?'pdf':f.type.startsWith('audio/')?'audio':f.type.startsWith('video/')?'video':'document';
-    if(f.size>2500000){alert('This file is too large (over the 2.5 MB local storage limit).');return;}
+    if(f.size>2500000){toast('This file is too large (over the 2.5 MB local storage limit).');return;}
     const r=new FileReader();r.onload=()=>{window.addToLibrary({name:f.name,type,dataUrl:String(r.result)});render();};r.readAsDataURL(f);};
-  $('libFolder').onclick=()=>{const n=prompt('Folder name:');if(!n)return;const fo=store.get('muz_folders',[]);if(!fo.includes(n))fo.push(n);store.set('muz_folders',fo);render();};
-  $('libPrompt').onclick=()=>{const p=prompt('Enter your prompt:');if(p){window.addToLibrary({name:p.slice(0,50),type:'prompt',content:p});render();}};
+  $('libFolder').onclick=async()=>{const n=await askPrompt('Folder name:');if(!n)return;const fo=store.get('muz_folders',[]);if(!fo.includes(n))fo.push(n);store.set('muz_folders',fo);render();};
+  $('libPrompt').onclick=async()=>{const p=await askPrompt('Enter your prompt:');if(p){window.addToLibrary({name:p.slice(0,50),type:'prompt',content:p});render();}};
   render();
 }
 
@@ -903,23 +898,23 @@ function pageCustomize(){
     <button class="pbtn primary" id="asSave">💾 Save Assistant</button>
   </div><div class="pcard"><h3 class="ph3">Mere Assistants</h3><div id="asList" class="plist"></div></div></div>`;
   let knowledge='';
-  $('asFile').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{knowledge=t.slice(0,4000);alert('Knowledge file attached.');});};
+  $('asFile').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{knowledge=t.slice(0,4000);toast('Knowledge file attached.');});};
   const render=()=>{const l=store.get('muz_assistants',[]);$('asList').innerHTML=l.length?'':'<p class="note">No assistants yet. Create one using the form.</p>';
     l.forEach(a=>{const d=document.createElement('div');d.className='prow';
       d.innerHTML=`<div class="grow"><strong>${esc(a.name)} ${a.id===localStorage.getItem('muz_active_assistant')?'✅ Active':''}</strong><small>${esc(a.description||'')} · ${esc(a.style||'')} · ${esc(a.visibility||'Private')}</small></div>`;
       const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn small';b.textContent=t;b.onclick=fn;d.appendChild(b);};
-      mk('Use',()=>{localStorage.setItem('muz_active_assistant',a.id);alert(a.name+' is now active. Chat replies will use this style.');render();});
+      mk('Use',()=>{localStorage.setItem('muz_active_assistant',a.id);toast(a.name+' is now active. Chat replies will use this style.');render();});
       mk('Edit',()=>{$('asId').value=a.id;$('asName').value=a.name;$('asDesc').value=a.description||'';$('asIns').value=a.instructions||'';$('asStyle').value=a.style||'Friendly';$('asLang').value=a.language||'Auto (match question language)';});
       mk('Duplicate',()=>{const l2=store.get('muz_assistants',[]);l2.push({...a,id:uid(),name:a.name+' Copy'});store.set('muz_assistants',l2);render();});
-      mk('Share',async()=>{const t=`MUZAMMIL AI Assistant: ${a.name}\n${a.description||''}\nInstructions: ${a.instructions||''}`;if(navigator.share)await navigator.share({title:a.name,text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);alert('Copied.');}});
-      mk('🗑',()=>{if(confirm('Delete this assistant?')){store.set('muz_assistants',store.get('muz_assistants',[]).filter(x=>x.id!==a.id));render();}});
+      mk('Share',async()=>{const t=`MUZAMMIL AI Assistant: ${a.name}\n${a.description||''}\nInstructions: ${a.instructions||''}`;if(navigator.share)await navigator.share({title:a.name,text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);toast('Copied.');}});
+      mk('🗑',async()=>{if(await askConfirm('Delete this assistant?')){store.set('muz_assistants',store.get('muz_assistants',[]).filter(x=>x.id!==a.id));render();}});
       $('asList').appendChild(d);});
   };
-  $('asSave').onclick=()=>{const name=$('asName').value.trim();if(!name){alert('Please enter an assistant name.');return;}
+  $('asSave').onclick=()=>{const name=$('asName').value.trim();if(!name){toast('Please enter an assistant name.');return;}
     const l=store.get('muz_assistants',[]);const id=$('asId').value||uid();
     const a={id,name,description:$('asDesc').value,instructions:$('asIns').value+(knowledge?'\nKnowledge: '+knowledge:''),style:$('asStyle').value,language:$('asLang').value,visibility:$('asVis').value,web:$('asWeb').checked,img:$('asImg').checked,code:$('asCode').checked};
     const ix=l.findIndex(x=>x.id===id);if(ix>=0)l[ix]=a;else l.push(a);
-    store.set('muz_assistants',l);localStorage.setItem('muz_active_assistant',id);alert('Assistant saved and activated.');render();};
+    store.set('muz_assistants',l);localStorage.setItem('muz_active_assistant',id);toast('Assistant saved and activated.');render();};
   render();
 }
 
@@ -940,20 +935,20 @@ function pageProjects(){
       d.innerHTML=`<div class="grow"><strong>📁 ${esc(p.name)} ${p.archived?'(Archived)':''}</strong><small>${esc(p.description||'')} · ${pchats.length} chats</small>
       <small>${pchats.map(c=>esc(c.title)).join(' · ')}</small></div>`;
       const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn small';b.textContent=t;b.onclick=fn;d.appendChild(b);};
-      mk('Start Chat',()=>{openPage('home');activeId=null;window.__nextProject=p.id;const orig=sendMessage;els.input.value='';els.input.placeholder='Project "'+p.name+'" — type your question...';els.input.focus();
+      mk('Start Chat',()=>{openPage('home');activeId=null;window.__nextProject=p.id;const orig=sendMessage;els.input.value='';els.input.placeholder='Message MUZAMMIL AI';els.input.focus();
         const iv=setInterval(()=>{const c=activeChat();if(c&&window.__nextProject){c.projectId=window.__nextProject;window.__nextProject=null;saveChats();clearInterval(iv);}},500);setTimeout(()=>clearInterval(iv),120000);});
       mk('Edit',()=>{$('prId').value=p.id;$('prName').value=p.name;$('prDesc').value=p.description||'';$('prIns').value=p.instructions||'';});
       mk(p.archived?'Unarchive':'Archive',()=>{const l2=store.get('muz_projects',[]);const x=l2.find(y=>y.id===p.id);x.archived=!x.archived;store.set('muz_projects',l2);render();});
-      mk('Share',async()=>{const t=`Project: ${p.name}\n${p.description||''}\n${p.instructions||''}`;if(navigator.share)await navigator.share({title:p.name,text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);alert('Copied.');}});
-      mk('🗑',()=>{if(confirm('Delete this project? Its chats will not be deleted.')){store.set('muz_projects',store.get('muz_projects',[]).filter(x=>x.id!==p.id));render();}});
+      mk('Share',async()=>{const t=`Project: ${p.name}\n${p.description||''}\n${p.instructions||''}`;if(navigator.share)await navigator.share({title:p.name,text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);toast('Copied.');}});
+      mk('🗑',async()=>{if(await askConfirm('Delete this project? Its chats will not be deleted.')){store.set('muz_projects',store.get('muz_projects',[]).filter(x=>x.id!==p.id));render();}});
       $('prList').appendChild(d);});
   };
   $('prSearch').oninput=render;
-  $('prSave').onclick=()=>{const name=$('prName').value.trim();if(!name){alert('Please enter a project name.');return;}
+  $('prSave').onclick=()=>{const name=$('prName').value.trim();if(!name){toast('Please enter a project name.');return;}
     const l=store.get('muz_projects',[]);const id=$('prId').value||uid();
     const p={id,name,description:$('prDesc').value,instructions:$('prIns').value,chats:(l.find(x=>x.id===id)||{}).chats||[]};
     const ix=l.findIndex(x=>x.id===id);if(ix>=0)l[ix]={...l[ix],...p};else l.push(p);
-    store.set('muz_projects',l);alert('Project saved.');render();};
+    store.set('muz_projects',l);toast('Project saved.');render();};
   render();
 }
 
@@ -1021,9 +1016,9 @@ function pageRemote(){
     }
     aborter2=null;store.set('muz_agent_tasks',tasks);render();
   }
-  $('agRun').onclick=()=>{
-    const title=$('agTask').value.trim();if(!title){alert('Please describe the task first.');return;}
-    if($('agConfirm').checked&&!confirm('Run this agent task?\n\n'+title))return;
+  $('agRun').onclick=async()=>{
+    const title=$('agTask').value.trim();if(!title){toast('Please describe the task first.');return;}
+    if($('agConfirm').checked&&!(await askConfirm('Run this agent task?\n\n'+title)))return;
     savePerms();runTask({id:uid(),title,status:'pending',date:Date.now(),result:''});
   };
   render();
@@ -1065,9 +1060,9 @@ function pageExplore(){
         els.input.value='Hello! Please introduce yourself and tell me how you can help me.';sendMessage();};
       const row=document.createElement('div');row.className='row';
       const sv=document.createElement('button');sv.className='pbtn small';sv.textContent='💾 Save';
-      sv.onclick=()=>{const l=store.get('muz_assistants',[]);if(!l.find(x=>x.name===c[0])){l.push({id:uid(),name:c[0],description:c[2],instructions:c[3],style:'Professional',language:'Auto (match question language)'});store.set('muz_assistants',l);}alert(c[0]+' saved to Customize.');};
+      sv.onclick=()=>{const l=store.get('muz_assistants',[]);if(!l.find(x=>x.name===c[0])){l.push({id:uid(),name:c[0],description:c[2],instructions:c[3],style:'Professional',language:'Auto (match question language)'});store.set('muz_assistants',l);}toast(c[0]+' saved to Customize.');};
       const sh=document.createElement('button');sh.className='pbtn small';sh.textContent='↗ Share';
-      sh.onclick=async()=>{const t='MUZAMMIL AI Assistant: '+c[0]+' — '+c[2]+'\n'+location.href;if(navigator.share)await navigator.share({title:c[0],text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);alert('Copied.');}};
+      sh.onclick=async()=>{const t='MUZAMMIL AI Assistant: '+c[0]+' — '+c[2]+'\n'+location.href;if(navigator.share)await navigator.share({title:c[0],text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);toast('Copied.');}};
       row.append(sv,sh);d.append(b,row);$('exGrid').appendChild(d);});
     if(!$('exGrid').children.length)$('exGrid').innerHTML='<p class="note">No assistants found.</p>';
   };
@@ -1111,7 +1106,7 @@ function pageDocuments(){
     </div>
     <p class="note">Word and Excel files are generated in your browser and open in Word or Excel. For PDF, choose "Save as PDF" in the print dialog.</p>
   </div>`;
-  $('docAI').onclick=()=>{const t=$('docTopic').value.trim();if(!t){alert('Please enter a topic.');return;}
+  $('docAI').onclick=()=>{const t=$('docTopic').value.trim();if(!t){toast('Please enter a topic.');return;}
     openPage('home');activeId=null;renderMessages();els.input.value='Write a complete document/report for me on this topic, with headings: '+t;sendMessage();};
   panel.querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>{
     const title=$('docTitle').value.trim()||'muzammil-ai-document',body=$('docBody').value;
@@ -1120,7 +1115,7 @@ function pageDocuments(){
     else download(title+'.'+b.dataset.dl,new Blob([body],{type:'text/plain;charset=utf-8'}));
   });
   $('docPdf').onclick=()=>{const w=window.open('','_blank');w.document.write('<h1>'+esc($('docTitle').value)+'</h1><pre style="white-space:pre-wrap;font-family:sans-serif">'+esc($('docBody').value)+'</pre>');w.document.close();w.print();};
-  $('docSave').onclick=()=>{window.addToLibrary({name:$('docTitle').value.trim()||'Document',type:'document',content:$('docBody').value});alert('Saved to your Library.');};
+  $('docSave').onclick=()=>{window.addToLibrary({name:$('docTitle').value.trim()||'Document',type:'document',content:$('docBody').value});toast('Saved to your Library.');};
 }
 
 
@@ -1128,13 +1123,13 @@ function pageAccount(){
   panel.innerHTML=head('👤 Account','Login and cloud sync status.')+`
   <div class="pcard"><h3 class="ph3">Account & Cloud Sync</h3>
   <p class="note"><strong>Not connected yet.</strong> Google / email login and cloud sync of chat history across devices need an account service (for example Supabase or Firebase) configured by the website owner with its project keys. No fake login is shown.</p>
-  <p class="note">Right now your chats, memories and files are saved only in this browser on this device. Use Settings → Data → Export to keep a backup, and the share link in a chat's options to send a chat to someone.</p>
+  <p class="note">Right now your chats, memories and files are saved only in this browser on this device. Use the share link in a chat's options to send a chat to someone.</p>
   <p class="note">Owner setup needed: create a Supabase project, enable Google + Email auth, add SUPABASE_URL and SUPABASE_ANON_KEY in Vercel environment variables, then connect the login here.</p>
   <div class="row wrap"><a class="pbtn" href="privacy.html">Privacy Policy</a><a class="pbtn" href="terms.html">Terms of Service</a></div></div>
   <div class="pcard"><h3 class="ph3">Delete my account and data</h3>
   <p class="note">There is no server account yet, so this deletes all MUZAMMIL AI data stored in this browser (chats, memories, library, projects, settings).</p>
   <button class="pbtn" id="accDelete">🗑 Delete my account and data</button></div>`;
-  $('accDelete').onclick=()=>{if(!confirm('Delete ALL MUZAMMIL AI data in this browser? This cannot be undone.'))return;Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k.startsWith('nexora_')||k==='voice_lang').forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();alert('All your data in this browser has been deleted.');openPage('home');};
+  $('accDelete').onclick=async()=>{if(!(await askConfirm('Delete ALL MUZAMMIL AI data in this browser? This cannot be undone.')))return;Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY||k===THEME_KEY||k==='voice_lang').forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();toast('All your data in this browser has been deleted.');openPage('home');};
 }
 
 /* ---------- Settings ---------- */
@@ -1159,7 +1154,7 @@ function pageSettings(){
         <label>Email (saved only in this browser; no account is created)</label><input id="stEmail" class="pinput" type="email" value="${esc(s.email||'')}" placeholder="name@example.com">
         <button class="pbtn primary" id="stSaveProfile">💾 Save Profile</button>`;
       $('stPic').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{save({pic:String(r.result)});tabs.profile();};r.readAsDataURL(f);};
-      $('stSaveProfile').onclick=()=>{save({name:$('stName').value,email:$('stEmail').value});alert('Profile saved.');};
+      $('stSaveProfile').onclick=()=>{save({name:$('stName').value,email:$('stEmail').value});toast('Profile saved.');};
     },
     personal(){
       const s=store.get('muz_settings',{});
@@ -1173,10 +1168,10 @@ function pageSettings(){
         <p class="note">Memories are stored only in this browser. Edit or delete them any time.</p>
         <button class="pbtn primary" id="stSavePers">💾 Save</button>`;
       $('stPers').value=s.personality||'Friendly';$('stLang').value=s.language||'Auto';
-      const renderMems=()=>{const mems=store.get('muz_memories',[]);$('memList').innerHTML=mems.length?'':'<p class="note">No memories saved yet.</p>';mems.forEach((m,i)=>{const d=document.createElement('div');d.className='prow';d.innerHTML='<div class="grow">'+esc(m.text)+'</div>';const e=document.createElement('button');e.className='pbtn small';e.textContent='Edit';e.onclick=()=>{const t=prompt('Edit memory:',m.text);if(t&&t.trim()){mems[i].text=t.trim();store.set('muz_memories',mems);renderMems();}};const x=document.createElement('button');x.className='pbtn small';x.textContent='Delete';x.onclick=()=>{mems.splice(i,1);store.set('muz_memories',mems);renderMems();};d.append(e,x);$('memList').appendChild(d);});};
+      const renderMems=()=>{const mems=store.get('muz_memories',[]);$('memList').innerHTML=mems.length?'':'<p class="note">No memories saved yet.</p>';mems.forEach((m,i)=>{const d=document.createElement('div');d.className='prow';d.innerHTML='<div class="grow">'+esc(m.text)+'</div>';const e=document.createElement('button');e.className='pbtn small';e.textContent='Edit';e.onclick=async()=>{const t=await askPrompt('Edit memory:',m.text);if(t&&t.trim()){mems[i].text=t.trim();store.set('muz_memories',mems);renderMems();}};const x=document.createElement('button');x.className='pbtn small';x.textContent='Delete';x.onclick=async()=>{mems.splice(i,1);store.set('muz_memories',mems);renderMems();};d.append(e,x);$('memList').appendChild(d);});};
       renderMems();
       $('memAdd').onclick=()=>{const t=$('memNew').value.trim();if(!t)return;const mems=store.get('muz_memories',[]);mems.push({id:uid(),text:t.slice(0,500)});store.set('muz_memories',mems.slice(0,50));$('memNew').value='';renderMems();};
-      $('stSavePers').onclick=()=>{save({instructions:$('stIns').value,personality:$('stPers').value,language:$('stLang').value});alert('Saved.');};
+      $('stSavePers').onclick=()=>{save({instructions:$('stIns').value,personality:$('stPers').value,language:$('stLang').value});toast('Saved.');};
     },
     appearance(){
       const s=store.get('muz_settings',{});
@@ -1194,18 +1189,17 @@ function pageSettings(){
       $('stLight').onclick=()=>setTheme('light');
       $('stSystem').onclick=()=>setTheme('system');
       $('stAccent').oninput=e=>document.documentElement.style.setProperty('--accent',e.target.value);
-      $('stSaveApp').onclick=()=>{save({accent:$('stAccent').value});alert('Appearance saved.');};
+      $('stSaveApp').onclick=()=>{save({accent:$('stAccent').value});toast('Appearance saved.');};
     },
     data(){
       body.innerHTML=`<h3 class="ph3">Data Controls</h3>
         <p class="note">${chats.length} chats · ${store.get('muz_library',[]).length} library files · ${store.get('muz_projects',[]).length} projects — all in this browser.</p>
-        <div class="row wrap"><button class="pbtn" id="stExport">⬇ Export All Data</button>
+        <div class="row wrap">
         <button class="pbtn" id="stDelChats">🗑 Delete All Chats</button>
         <button class="pbtn" id="stDelAll">🗑 Delete All Data</button></div>
-        <p class="note">History will not be available in a different browser, so export your data to keep it. Temporary Chats are not saved.</p>`;
-      $('stExport').onclick=()=>download('muzammil-ai-data.json',new Blob([JSON.stringify({chats,library:store.get('muz_library',[]),assistants:store.get('muz_assistants',[]),projects:store.get('muz_projects',[]),settings:store.get('muz_settings',{})},null,2)],{type:'application/json'}));
-      $('stDelChats').onclick=()=>{if(confirm('Delete all chats?')){chats=[];activeId=null;saveChats();renderHistory();renderMessages();alert('Chats deleted.');tabs.data();}};
-      $('stDelAll').onclick=()=>{if(confirm('Delete all data (chats, library, projects, and settings)?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();alert('All data deleted.');tabs.data();}};
+        <p class="note">History will not be available in a different browser, so keep a copy if you need it. Temporary Chats are not saved.</p>`;
+      $('stDelChats').onclick=async()=>{if(await askConfirm('Delete all chats?')){chats=[];activeId=null;saveChats();renderHistory();renderMessages();toast('Chats deleted.');tabs.data();}};
+      $('stDelAll').onclick=async()=>{if(await askConfirm('Delete all data (chats, library, projects, and settings)?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();toast('All data deleted.');tabs.data();}};
     },
     security(){
       body.innerHTML=`<h3 class="ph3">Security</h3>
@@ -1214,7 +1208,7 @@ function pageSettings(){
         <small>${esc(navigator.platform||'')} · ${esc(navigator.language)} · Online: ${navigator.onLine?'✅':'❌'}</small></div>
         <button class="pbtn small" id="stLogout">Clear Data</button></div></div>
         <p class="note">The API key is stored securely on the server and never appears in the website code.</p>`;
-      $('stLogout').onclick=()=>{if(confirm('Clear all MUZAMMIL AI data from this browser?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();alert('Data cleared.');}};
+      $('stLogout').onclick=async()=>{if(await askConfirm('Clear all MUZAMMIL AI data from this browser?')){Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();toast('Data cleared.');}};
     },
     notif(){
       const s=store.get('muz_settings',{});
@@ -1225,10 +1219,10 @@ function pageSettings(){
         <div class="row wrap"><button class="pbtn" id="stNotif">🔔 Allow & Test</button>
         <button class="pbtn primary" id="ntSave">💾 Save</button></div>
         <p class="note">Permission status: ${'Notification' in window?Notification.permission:'not supported in this browser'}</p>`;
-      $('stNotif').onclick=async()=>{if(!('Notification' in window)){alert('Notifications are not supported in this browser.');return;}
-        const p=await Notification.requestPermission();alert(p==='granted'?'Notifications are on.':'Permission not granted: '+p);
+      $('stNotif').onclick=async()=>{if(!('Notification' in window)){toast('Notifications are not supported in this browser.');return;}
+        const p=await Notification.requestPermission();toast(p==='granted'?'Notifications are on.':'Permission not granted: '+p);
         if(p==='granted')new Notification('MUZAMMIL AI',{body:'Notifications are now enabled.'});tabs.notif();};
-      $('ntSave').onclick=()=>{save({notifPush:$('ntPush').checked,notifTask:$('ntTask').checked,notifEmail:$('ntEmail').checked});alert('Notification settings saved.');};
+      $('ntSave').onclick=()=>{save({notifPush:$('ntPush').checked,notifTask:$('ntTask').checked,notifEmail:$('ntEmail').checked});toast('Notification settings saved.');};
     },
   };
   $('stTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
@@ -1264,11 +1258,11 @@ pageImages=function(){_pageImages();
   <div class="row wrap"><button class="pbtn" id="imgEnhance">✨ Improve Prompt (AI)</button>
   <button class="pbtn" id="imgCopyPrompt">📋 Prompt Copy</button></div><p class="note" id="imgStatus"></p>`;
   card.appendChild(extra);
-  $('imgCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($('imgPrompt').value).catch(()=>{});alert('Prompt copied.');};
-  $('imgEnhance').onclick=async()=>{const p=$('imgPrompt').value.trim();if(!p){alert('Please enter a prompt first.');return;}
+  $('imgCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($('imgPrompt').value).catch(()=>{});toast('Prompt copied.');};
+  $('imgEnhance').onclick=async()=>{const p=$('imgPrompt').value.trim();if(!p){toast('Please enter a prompt first.');return;}
     $('imgEnhance').textContent='⏳ Improving...';
     try{const out=await aiText('Improve this image generation prompt. Reply with only the improved English prompt, detailed, no explanation:\n'+p);
-      if(out)$('imgPrompt').value=out;}catch{alert('The prompt could not be improved. Check your connection.');}
+      if(out)$('imgPrompt').value=out;}catch{toast('The prompt could not be improved. Check your connection.');}
     $('imgEnhance').textContent='✨ Improve Prompt (AI)';};
   const fixImg=(img)=>{
     if(img.dataset.p3)return;img.dataset.p3='1';
@@ -1288,9 +1282,9 @@ pageImages=function(){_pageImages();
     const row=document.createElement('div');row.className='row wrap';fig.appendChild(row);
     const hist=store.get('muz_images',[]);const item=hist.find(i=>i.url===img.src)||hist[idx]||{};
     p3btn(row,'⬇',async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(img.src)).blob());}catch{window.open(img.src,'_blank');}});
-    p3btn(row,'📋 Prompt',async()=>{await navigator.clipboard.writeText(item.prompt||'').catch(()=>{});alert('Prompt copied.');});
+    p3btn(row,'📋 Prompt',async()=>{await navigator.clipboard.writeText(item.prompt||'').catch(()=>{});toast('Prompt copied.');});
     p3btn(row,'💬 Use in Chat',()=>useImageInChat(img.src,item.prompt));
-    p3btn(row,'🗑',()=>{if(confirm('Delete this from history?')){store.set('muz_images',store.get('muz_images',[]).filter(i=>i.url!==img.src));fig.remove();}});
+    p3btn(row,'🗑',async()=>{if(await askConfirm('Delete this from history?')){store.set('muz_images',store.get('muz_images',[]).filter(i=>i.url!==img.src));fig.remove();}});
   });};
   new MutationObserver(()=>{panel.querySelectorAll('#imgResult img').forEach(fixImg);decorateHist();})
     .observe(panel,{childList:true,subtree:true});
@@ -1311,9 +1305,9 @@ pageLibrary=function(){_pageLibrary();
   sort.addEventListener('change',()=>{if(sort.value!=='size')return;
     const list=$('libList');[...list.children].sort((a,b)=>(Number(b.dataset.size)||0)-(Number(a.dataset.size)||0)).forEach(n=>list.appendChild(n));});
   $('libView').onclick=()=>$('libList').classList.toggle('lib-grid');
-  $('libBulkDel').onclick=()=>{const ids=[...panel.querySelectorAll('.lib-check:checked')].map(c=>c.dataset.id);
-    if(!ids.length){alert('Select files first using the checkboxes.');return;}
-    if(confirm(ids.length+' files? Delete them?')){store.set('muz_library',store.get('muz_library',[]).filter(i=>!ids.includes(i.id)));pageLibrary();}};
+  $('libBulkDel').onclick=async()=>{const ids=[...panel.querySelectorAll('.lib-check:checked')].map(c=>c.dataset.id);
+    if(!ids.length){toast('Select files first using the checkboxes.');return;}
+    if(await askConfirm(ids.length+' files? Delete them?')){store.set('muz_library',store.get('muz_library',[]).filter(i=>!ids.includes(i.id)));pageLibrary();}};
   const decorate=()=>{const lib=store.get('muz_library',[]);
     panel.querySelectorAll('#libList .prow').forEach((row,idx)=>{
       if(row.dataset.p3)return;row.dataset.p3='1';
@@ -1334,14 +1328,12 @@ pageLibrary=function(){_pageLibrary();
 /* Customize deepen */
 const _pageCustomize=pageCustomize;
 pageCustomize=function(){_pageCustomize();
-  const bar=p3card(`<h3 class="ph3">Import / Export</h3><div class="row wrap">
-    <button class="pbtn" id="asExport">⬇ Assistants Export (JSON)</button>
+  const bar=p3card(`<h3 class="ph3">Import</h3><div class="row wrap">
     <label class="pbtn">⬆ Import<input type="file" id="asImport" accept=".json" hidden></label></div>`);
-  $('asExport').onclick=()=>download('muzammil-assistants.json',new Blob([JSON.stringify(store.get('muz_assistants',[]),null,2)],{type:'application/json'}));
   $('asImport').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const arr=JSON.parse(t);
     if(!Array.isArray(arr))throw 0;const l=store.get('muz_assistants',[]);
-    arr.forEach(a=>{if(a&&a.name)l.push({...a,id:uid()});});store.set('muz_assistants',l);alert('Assistants imported.');pageCustomize();}
-    catch{alert('This is not a valid assistants file.');}});};
+    arr.forEach(a=>{if(a&&a.name)l.push({...a,id:uid()});});store.set('muz_assistants',l);toast('Assistants imported.');pageCustomize();}
+    catch{toast('This is not a valid assistants file.');}});};
   const decorate=()=>{panel.querySelectorAll('#asList .prow').forEach(row=>{
     if(row.dataset.p3)return;row.dataset.p3='1';
     const name=(row.querySelector('strong')||{}).textContent||'?';
@@ -1372,9 +1364,9 @@ pageProjects=function(){_pageProjects();
       const lab=document.createElement('label');lab.className='pbtn small';lab.textContent='⬆ File';
       const inp=document.createElement('input');inp.type='file';inp.hidden=true;lab.appendChild(inp);row.appendChild(lab);
       inp.onchange=()=>{const f=inp.files[0];if(!f)return;
-        if(f.size>2500000){alert('This file is too large (2.5 MB limit).');return;}
+        if(f.size>2500000){toast('This file is too large (2.5 MB limit).');return;}
         const r=new FileReader();r.onload=()=>{window.addToLibrary({name:f.name,type:f.type.startsWith('image/')?'image':'document',dataUrl:String(r.result),projectId:p.id});
-          alert('File project "'+p.name+'" ke saath Saved to your Library.');pageProjects();};r.readAsDataURL(f);};
+          toast('File project "'+p.name+'" ke saath Saved to your Library.');pageProjects();};r.readAsDataURL(f);};
     });};
   new MutationObserver(decorate).observe($('prList'),{childList:true});decorate();
 };
@@ -1397,14 +1389,14 @@ pageRemote=function(){_pageRemote();
     <p class="note">Note: scheduling is only a reminder — if the browser is closed, the task will not run automatically, as no background service is connected.</p>`;
   card.appendChild(extra);
   $('agTemplate').onchange=()=>{if($('agTemplate').value)$('agTask').value=$('agTemplate').value;};
-  $('agSched').onclick=()=>{const v=$('agWhen').value;if(!v){alert('Please choose a time.');return;}
+  $('agSched').onclick=()=>{const v=$('agWhen').value;if(!v){toast('Please choose a time.');return;}
     const note='⏰ Agla task: '+$('agTask').value.slice(0,60)+' — '+new Date(v).toLocaleString();
     localStorage.setItem('muz_agent_schedule',note);$('agSchedNote').textContent=note;};
   const decorate=()=>{const tasks=store.get('muz_agent_tasks',[]);
     panel.querySelectorAll('#agList .prow').forEach((row,idx)=>{
       if(row.dataset.p3)return;row.dataset.p3='1';
       const t=tasks[idx];if(!t||!t.result)return;
-      p3btn(row,'📚 Library',()=>{window.addToLibrary({name:'Agent: '+t.title.slice(0,40),type:'document',content:t.result});alert('Result Saved to your Library.');});
+      p3btn(row,'📚 Library',()=>{window.addToLibrary({name:'Agent: '+t.title.slice(0,40),type:'document',content:t.result});toast('Result Saved to your Library.');});
       p3btn(row,'📄 Document',()=>{localStorage.setItem('muz_doc_draft',JSON.stringify({title:t.title,body:t.result}));openPage('documents');});
     });};
   new MutationObserver(decorate).observe($('agList'),{childList:true});decorate();
@@ -1474,11 +1466,11 @@ pageDocuments=function(){_pageDocuments();
   const saveDraft=()=>{store.set('muz_doc_draft',{title:$('docTitle').value,body:$('docBody').value});count();};
   $('docBody').addEventListener('input',saveDraft);$('docTitle').addEventListener('input',saveDraft);count();
   $('docTableAdd').onclick=()=>{const rows=$('docTable').value.trim().split('\n').filter(Boolean);
-    if(!rows.length){alert('Please enter table rows.');return;}
+    if(!rows.length){toast('Please enter table rows.');return;}
     const cells=rows.map(r=>r.split(',').map(c=>c.trim()));
     const head=cells[0];const md='| '+head.join(' | ')+' |\n| '+head.map(()=>'---').join(' | ')+' |\n'+
       cells.slice(1).map(r=>'| '+r.join(' | ')+' |').join('\n');
-    $('docBody').value=($('docBody').value+'\n\n'+md).trim();saveDraft();alert('Table inserted into the document.');};
+    $('docBody').value=($('docBody').value+'\n\n'+md).trim();saveDraft();toast('Table inserted into the document.');};
   $('docSlides').onclick=()=>{const title=$('docTitle').value.trim()||'Presentation';
     const parts=$('docBody').value.split(/\n\s*\n/).filter(Boolean);
     const slides=parts.map((p,i)=>`<section class="slide"><h2>${i===0?esc(title):'Slide '+(i+1)}</h2><p>${esc(p).replace(/\n/g,'<br>')}</p></section>`).join('');
@@ -1499,9 +1491,9 @@ pageSettings=function(){_pageSettings();
     <button class="pbtn" id="stResetAssistants">Assistants Reset</button>
     <button class="pbtn" id="stResetProjects">Projects Reset</button></div>`);
   panel.insertBefore(bar,panel.children[2]||null);
-  $('stResetSettings').onclick=()=>{if(confirm('Reset settings only?')){localStorage.removeItem('muz_settings');alert('Settings reset.');pageSettings();}};
-  $('stResetAssistants').onclick=()=>{if(confirm('Delete all custom assistants?')){localStorage.removeItem('muz_assistants');localStorage.removeItem('muz_active_assistant');alert('Assistants reset.');}};
-  $('stResetProjects').onclick=()=>{if(confirm('Delete all projects? Your chats will be kept.')){localStorage.removeItem('muz_projects');alert('Projects reset.');}};
+  $('stResetSettings').onclick=async()=>{if(await askConfirm('Reset settings only?')){localStorage.removeItem('muz_settings');toast('Settings reset.');pageSettings();}};
+  $('stResetAssistants').onclick=async()=>{if(await askConfirm('Delete all custom assistants?')){localStorage.removeItem('muz_assistants');localStorage.removeItem('muz_active_assistant');toast('Assistants reset.');}};
+  $('stResetProjects').onclick=async()=>{if(await askConfirm('Delete all projects? Your chats will be kept.')){localStorage.removeItem('muz_projects');toast('Projects reset.');}};
 };
 document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPage('home');activeId=null;renderMessages();renderHistory();els.input.focus();}
@@ -1690,28 +1682,28 @@ pageImages=function(){
       ['Face Reference','Style Reference','Composition Reference'].forEach(o=>{const op=document.createElement('option');op.textContent=o;if(r.type===o)op.selected=true;sel.appendChild(op);});
       sel.onchange=()=>{r.type=sel.value;store.set('muz_refs',refs);refNote();};
       d.appendChild(sel);
-      p3btn(d,'💾 Save',()=>{window.addToLibrary({name:'Reference: '+r.name,type:'image',dataUrl:r.dataUrl});alert('Reference Saved to your Library.');});
+      p3btn(d,'💾 Save',()=>{window.addToLibrary({name:'Reference: '+r.name,type:'image',dataUrl:r.dataUrl});toast('Reference Saved to your Library.');});
       p3btn(d,'🗑 Remove',()=>{refs=refs.filter(x=>x.id!==r.id);store.set('muz_refs',refs);renderRefs();});
       list.appendChild(d);
     });
   }
   function addRefFiles(files){
     [...files].forEach(f=>{
-      if(f.size>2500000){alert(f.name+' is too large (2.5 MB limit).');return;}
+      if(f.size>2500000){toast(f.name+' is too large (2.5 MB limit).');return;}
       const r=new FileReader();r.onload=()=>{refs.push({id:uid(),name:f.name,dataUrl:String(r.result),type:'Style Reference'});
         store.set('muz_refs',refs);renderRefs();};r.readAsDataURL(f);
     });
   }
   $i('imRefFile').onchange=e=>addRefFiles(e.target.files);
   $i('imRefCam').onchange=e=>addRefFiles(e.target.files);
-  $i('imRefLib').onclick=()=>{
+  $i('imRefLib').onclick=async()=>{
     const lib=store.get('muz_library',[]).filter(i=>i.type==='image'&&(i.dataUrl||i.url));
-    if(!lib.length){alert('There are no images in your Library.');return;}
-    const n=prompt(lib.map((i,x)=>(x+1)+' '+i.name).join('\n')+'\n\nEnter a number:');
+    if(!lib.length){toast('There are no images in your Library.');return;}
+    const n=await askPrompt(lib.map((i,x)=>(x+1)+' '+i.name).join('\n')+'\n\nEnter a number:');
     const item=lib[Number(n)-1];if(!item)return;
     if(item.dataUrl){refs.push({id:uid(),name:item.name,dataUrl:item.dataUrl,type:'Style Reference'});store.set('muz_refs',refs);renderRefs();}
     else fetch(item.url).then(r=>r.blob()).then(b=>{const fr=new FileReader();fr.onload=()=>{refs.push({id:uid(),name:item.name,dataUrl:String(fr.result),type:'Style Reference'});store.set('muz_refs',refs);renderRefs();};fr.readAsDataURL(b);})
-      .catch(()=>alert('The Library image could not be loaded.'));
+      .catch(()=>toast('The Library image could not be loaded.'));
   };
 
   function buildPrompt(base){
@@ -1781,10 +1773,10 @@ pageImages=function(){
     const it=current;
     const mk=(t,fn)=>p3btn(box,t,fn);
     mk('⬇ Download',async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(it.url)).blob());markItem(it.id,{downloaded:true});}
-      catch(e){alert('Download failed: '+e.message);}});
+      catch(e){toast('Download failed: '+e.message);}});
     mk('💾 Library',()=>{window.addToLibrary({name:it.prompt.slice(0,40)||'image',type:'image',url:it.url,
       content:'Prompt: '+it.prompt+'\nModel: '+it.model+'\nDate: '+new Date(it.date).toISOString()+'\nSettings: '+JSON.stringify(it.settings||{})+'\nReference: '+(it.reference||'none')});
-      markItem(it.id,{saved:true});alert('Saved to your Library (with prompt, model, date, and settings).');});
+      markItem(it.id,{saved:true});toast('Saved to your Library (with prompt, model, date, and settings).');});
     mk('✏️ Edit',()=>{showTab('edit');editOriginal=it.url;$i('imEditPrompt').value=it.prompt;
       $i('imEditStatus').textContent='This image is ready to edit. Choose an option, then tap AI Edit or Local Edit.';});
     mk('↻ Regenerate',()=>generate(it.prompt));
@@ -1797,7 +1789,7 @@ pageImages=function(){
   }
   async function generate(basePrompt){
     const p=(basePrompt||$i('imPrompt').value).trim();
-    if(!p){alert('Please describe the image first.');return;}
+    if(!p){toast('Please describe the image first.');return;}
     const count=Number($i('imCount').value)||1;
     const seedBase=$i('imSeedLock').checked?(Number($i('imSeed').value)||1):Math.floor(Math.random()*999999);
     if(!$i('imSeedLock').checked)$i('imSeed').value=seedBase;
@@ -1840,11 +1832,11 @@ pageImages=function(){
   }
   $i('imGen').onclick=()=>generate();
   $i('imCancel').onclick=()=>{if(aborter)aborter.abort();};
-  $i('imCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($i('imPrompt').value).catch(()=>{});alert('Prompt copied.');};
-  $i('imEnhance').onclick=async()=>{const p=$i('imPrompt').value.trim();if(!p){alert('Please enter a prompt first.');return;}
+  $i('imCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($i('imPrompt').value).catch(()=>{});toast('Prompt copied.');};
+  $i('imEnhance').onclick=async()=>{const p=$i('imPrompt').value.trim();if(!p){toast('Please enter a prompt first.');return;}
     $i('imEnhance').textContent='⏳ Improving...';
     try{const out=await aiText('Improve this image generation prompt. Reply with only the improved English prompt, detailed, no explanation:\n'+p);
-      if(out)$i('imPrompt').value=out;}catch{alert('The prompt could not be improved. Check your connection.');}
+      if(out)$i('imPrompt').value=out;}catch{toast('The prompt could not be improved. Check your connection.');}
     $i('imEnhance').textContent='✨ Improve Prompt (AI)';};
 
   /* Edit tab */
@@ -1867,7 +1859,7 @@ pageImages=function(){
     $i('imEditStatus').textContent='✅ Edit ready. Your original photo is unchanged. Use the slider below to compare before and after.';
   }
   $i('imEditAI').onclick=async()=>{
-    if(!editOriginal){alert('Upload a photo first, or tap Edit on an image in History.');return;}
+    if(!editOriginal){toast('Upload a photo first, or tap Edit on an image in History.');return;}
     const opt=$i('imEditOpt').value,extra=$i('imEditPrompt').value.trim();
     const p=opt+(extra?': '+extra:'');
     $i('imEditStatus').textContent='⏳ Editing your original photo — your face will stay the same...';
@@ -1886,7 +1878,7 @@ pageImages=function(){
     }
   };
   $i('imEditLocal').onclick=()=>{
-    if(!editOriginal){alert('Please upload a photo first.');return;}
+    if(!editOriginal){toast('Please upload a photo first.');return;}
     const opt=$i('imEditOpt').value;
     const img=new Image();img.crossOrigin='anonymous';
     img.onload=()=>{
@@ -1911,7 +1903,7 @@ pageImages=function(){
       editResult=c.toDataURL('image/jpeg',0.92);
       editedItem(editResult,'Local edit: '+opt);
     };
-    img.onerror=()=>alert('The photo could not be loaded. Please upload it again.');
+    img.onerror=()=>toast('The photo could not be loaded. Please upload it again.');
     img.src=editOriginal;
   };
 
@@ -1944,12 +1936,12 @@ pageImages=function(){
       p3btn(row,i.fav?'⭐':'☆',()=>{markItem(i.id,{fav:!i.fav});renderList();});
       p3btn(row,'💾 Library',()=>{window.addToLibrary({name:i.prompt.slice(0,40)||'image',type:'image',url:i.url,
         content:'Prompt: '+i.prompt+'\nModel: '+i.model+'\nDate: '+new Date(i.date).toISOString()+'\nSettings: '+JSON.stringify(i.settings||{})});
-        markItem(i.id,{saved:true});alert('Saved to your Library.');});
+        markItem(i.id,{saved:true});toast('Saved to your Library.');});
       p3btn(row,'↻ Regenerate',()=>{showTab('create');$i('imPrompt').value=i.prompt;generate(i.prompt);});
       p3btn(row,'✏️ Edit',()=>{showTab('edit');editOriginal=i.url;$i('imEditPrompt').value=i.prompt;
         $i('imResult').innerHTML='<img src="'+i.url+'" alt="Original">';});
       p3btn(row,'🔀 Variation',()=>{showTab('variations');$i('imPrompt').value=i.prompt;$i('imCount').value='4';generate(i.prompt);});
-      p3btn(row,'🗑',()=>{if(confirm('Delete this image?')){saveImages(images().filter(x=>x.id!==i.id));renderList();}});
+      p3btn(row,'🗑',async()=>{if(await askConfirm('Delete this image?')){saveImages(images().filter(x=>x.id!==i.id));renderList();}});
       box.appendChild(fig);
     });
   }
@@ -2017,7 +2009,7 @@ async function pageAdmin(){
       <p class="note">Role-based access: only the <strong>owner</strong> role can access the dashboard. Regular users have no access to admin functions.</p>`;
     const go=async()=>{
       const pw=$('adminPass').value;
-      if(!pw){alert('Please enter the password.');return;}
+      if(!pw){toast('Please enter the password.');return;}
       $('adminLogin').textContent='⏳ Checking...';
       try{
         const res=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
@@ -2031,7 +2023,7 @@ async function pageAdmin(){
     $('adminPass').addEventListener('keydown',e=>{if(e.key==='Enter')go();});
     $('adminPass').focus();
   };
-  const showDashboard=(server)=>{
+  const showDashboard=(server)=>{ensureAdminMenu();
     const s=adminStats();
     const card=(icon,label,value,sub)=>`<div class="admin-card"><div class="admin-card-icon">${icon}</div><strong>${value}</strong><span>${label}</span>${sub?`<small>${sub}</small>`:''}</div>`;
     body.innerHTML=`
@@ -2079,26 +2071,26 @@ async function pageAdmin(){
       • The admin password lives in server environment variables, not in code or the browser. Tokens expire after 1 hour.</p>
       <h3 class="ph3">🛡️ Role-Based Access Control</h3>
       <p class="note">Roles: <strong>owner</strong> (this dashboard, via the server password) and <strong>user</strong> (chat and tools only). The admin API does not respond to the user role — without a valid password or token, the server returns 401.</p>`;
-    $('adminLogout').onclick=()=>{sessionStorage.removeItem('muz_admin_token');showLogin('You have been logged out.');};
+    $('adminLogout').onclick=()=>{removeAdminMenu();sessionStorage.removeItem('muz_admin_token');showLogin('You have been logged out.');};
     $('adminRefresh').onclick=()=>pageAdmin();
-    $('adminSuspend').onclick=()=>{
-      if(s.suspended){localStorage.removeItem('muz_suspended');alert('Account unsuspended. Chat is available again.');}
-      else if(confirm('Suspend the local account in this browser? Chat will be disabled.')){localStorage.setItem('muz_suspended','1');alert('Account suspended.');}
+    $('adminSuspend').onclick=async()=>{
+      if(s.suspended){localStorage.removeItem('muz_suspended');toast('Account unsuspended. Chat is available again.');}
+      else if(await askConfirm('Suspend the local account in this browser? Chat will be disabled.')){localStorage.setItem('muz_suspended','1');toast('Account suspended.');}
       pageAdmin();
     };
-    $('adminDeleteUser').onclick=()=>{
-      if(!confirm('Permanently delete all MUZAMMIL AI data in this browser (chats, library, settings, and usage)?'))return;
+    $('adminDeleteUser').onclick=async()=>{
+      if(!(await askConfirm('Permanently delete all MUZAMMIL AI data in this browser (chats, library, settings, and usage)?')))return;
       Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY).forEach(k=>localStorage.removeItem(k));
       sessionStorage.removeItem('muz_admin_token');
       chats=[];activeId=null;renderHistory();renderMessages();
-      alert('Local account and data deleted.');
+      toast('Local account and data deleted.');
       openPage('home');
     };
     body.querySelectorAll('[data-fbdel]').forEach(b=>b.onclick=()=>{
       store.set('muz_feedback',store.get('muz_feedback',[]).filter(f=>f.id!==b.dataset.fbdel));pageAdmin();
     });
     const clr=$('adminFbClear');
-    if(clr)clr.onclick=()=>{if(confirm('Clear all feedback and error reports?')){store.set('muz_feedback',[]);pageAdmin();}};
+    if(clr)clr.onclick=async()=>{if(await askConfirm('Clear all feedback and error reports?')){store.set('muz_feedback',[]);pageAdmin();}};
   };
   if(!token){showLogin('');return;}
   try{
@@ -2109,16 +2101,18 @@ async function pageAdmin(){
   }catch(e){showLogin('Cannot reach the server hua: '+e.message);}
 }
 /* #admin hash se seedha admin page */
-function checkAdminHash(){if(location.hash==='#admin'){localStorage.setItem('muz_owner','1');const b=document.getElementById('adminSideBtn');if(b)b.style.display='';openPage('admin');}}
+function ensureAdminMenu(){if(document.getElementById('adminSideBtn'))return;const nav=document.querySelector('.side-menu');if(!nav)return;const b=document.createElement('button');b.type='button';b.id='adminSideBtn';b.textContent='🔐 Admin Dashboard';b.onclick=()=>{location.hash='admin';openPage('admin');};nav.appendChild(b);}
+function removeAdminMenu(){const b=document.getElementById('adminSideBtn');if(b)b.remove();}
+async function verifyAdminMenu(){const token=sessionStorage.getItem('muz_admin_token');if(!token){removeAdminMenu();return;}try{const r=await fetch('/api/admin',{headers:{Authorization:'Bearer '+token}});if(r.ok)ensureAdminMenu();else{sessionStorage.removeItem('muz_admin_token');removeAdminMenu();}}catch{removeAdminMenu();}}
+function checkAdminHash(){if(location.hash==='#admin'){openPage('admin');}}
 window.addEventListener('hashchange',checkAdminHash);
-setTimeout(checkAdminHash,50);
+setTimeout(checkAdminHash,50);verifyAdminMenu();
 
 /* Settings mein: Admin button + Feedback form + Privacy consent */
 const _pageSettingsAdmin=pageSettings;
 pageSettings=function(){_pageSettingsAdmin();
   const consent=localStorage.getItem('muz_privacy_consent')!=='0';
   const bar=p3card(`<h3 class="ph3">🔐 Owner / Feedback / Privacy</h3>
-    <div class="row wrap"><button class="pbtn primary" id="stAdminBtn">🔐 Admin Dashboard (Owner)</button></div>
     <label>Send Feedback or an Error Report</label>
     <select id="fbType" class="pinput"><option value="feedback">💬 Feedback</option><option value="error">🐞 Error / Issue</option></select>
     <textarea id="fbText" rows="2" placeholder="Write your feedback... (chat content is never sent automatically)"></textarea>
@@ -2127,18 +2121,17 @@ pageSettings=function(){_pageSettingsAdmin();
     <label class="check"><input type="checkbox" id="privacyConsent" ${consent?'checked':''}> Allow anonymous usage statistics (counts only — numbers of chats, messages, and images, never the words)</label>
     <p class="note">Your chats are private. The owner/admin cannot view your chat content. Turning this toggle off also stops the counters.</p>`);
   panel.appendChild(bar);
-  $('stAdminBtn').onclick=()=>{location.hash='admin';openPage('admin');};
   $('fbSend').onclick=()=>{
     const text=$('fbText').value.trim();
-    if(!text){alert('Please write your feedback first.');return;}
+    if(!text){toast('Please write your feedback first.');return;}
     const list=store.get('muz_feedback',[]);
     list.unshift({id:uid(),type:$('fbType').value,text:text.slice(0,1000),date:Date.now()});
     store.set('muz_feedback',list.slice(0,100));
-    $('fbText').value='';alert('Thank you! Your feedback has been saved.');
+    $('fbText').value='';toast('Thank you! Your feedback has been saved.');
   };
   $('privacyConsent').onchange=e=>{
     localStorage.setItem('muz_privacy_consent',e.target.checked?'1':'0');
-    alert(e.target.checked?'Usage statistics are on (counts only).':'Usage statistics are off. No counts will be saved.');
+    toast(e.target.checked?'Usage statistics are on (counts only).':'Usage statistics are off. No counts will be saved.');
   };
 };
 
@@ -2146,4 +2139,3 @@ pageSettings=function(){_pageSettingsAdmin();
 try{const st=store.get('muz_settings',{});if(st.accent)document.documentElement.style.setProperty('--accent',st.accent);}catch{}
 })();
 
-const _asb=document.getElementById('adminSideBtn'); if(_asb){_asb.style.display=localStorage.getItem('muz_owner')==='1'?'':'none';_asb.onclick=()=>{location.hash='admin';window.dispatchEvent(new HashChangeEvent('hashchange'));};}
