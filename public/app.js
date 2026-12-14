@@ -391,7 +391,7 @@ async function generateChatImage(prompt, reference, bubble) {
     /* Asal photo edit fail ho to dusri ajnabi tasveer kabhi nahi deni */
     return { content: urduReply ? 'Maafi bhai, tumhari photo edit nahi ho saki: ' + errMsg + ' Main koi dusri ajnabi tasveer nahi dunga. Dobara koshish karo.' : 'Sorry, your photo could not be edited: ' + errMsg + ' No unrelated image has been substituted. Please try again.', prompt };
   }
-  /* Text-to-image fallback: Pollinations */
+  /* Text-to-image fallback */
   try {
     bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">Creating your image (using the backup service)...</span>';
     const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=1024&height=1024&seed=' + Math.floor(Math.random() * 999999) + '&nologo=true&model=flux';
@@ -401,7 +401,7 @@ async function generateChatImage(prompt, reference, bubble) {
     if (!blob.type.startsWith('image/')) throw new Error('No image was returned');
     const dataUrl = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsDataURL(blob); });
     const small = await downscaleImage(dataUrl, 1024);
-    saveImageHistory(small, prompt, 'flux (Pollinations)');
+    saveImageHistory(small, prompt, 'flux');
     return { content: urduReply ? 'Ye lo bhai, tasveer tayyar hai. Change chahiye to bol do.' : 'Here is your image. Tell me if you would like a change.', image: small, prompt };
   } catch {
     return { content: urduReply ? 'Maafi bhai, tasveer nahi bani: ' + errMsg + ' Dobara koshish karo.' : 'Sorry, the image could not be created: ' + errMsg + ' Please try again.', prompt };
@@ -700,7 +700,7 @@ const MODEL_INFO = [
   ['⚡ Fast Model','Fast, concise answers for everyday questions.','fast'],
   ['🚀 Advanced Model','Detailed, high-quality answers.','advanced'],
   ['🧠 Reasoning Model','Step-by-step reasoning for math, planning, and complex questions.','reasoning'],
-  ['🖼️ Image Model','Create images — opens Images Studio (Pollinations service).','image'],
+  ['🖼️ Image Model','Create images — opens Images Studio.','image'],
   ['🎙️ Voice Model','Talk by voice — opens Voice Mode (browser voice).','voice'],
   ['🔎 Research Model','Detailed, report-style answers — Deep Research mode.','research'],
 ];
@@ -1507,7 +1507,7 @@ pageImages=function(){
   const EDITS=['Background Change','Background Removal','Object Removal','Object Addition','Face-preserving Edit','Clothing Change','Color Correction','Enhancement','Lighting Adjustment','Photo Restoration','Upscale (larger image)','Expand Image','Replace Sky','Blur Background','Crop (center square)'];
   let refs=store.get('muz_refs',[]); // {id,name,dataUrl,type}
   let editOriginal='', editResult='', current=null, aborter=null, timer=null;
-  panel.innerHTML=head('🖼️ Images Studio','Create images, edit them, make variations, and view history — all in one place. Provider: Pollinations (free).')+`
+  panel.innerHTML=head('🖼️ Images Studio','Create images, edit them, make variations, and view history — all in one place.')+`
   <div class="tabs img-tabs" id="imgTabs">
     <button data-tab="create" class="active">✨ Create</button><button data-tab="edit">✏️ Edit</button>
     <button data-tab="variations">🔀 Variations</button><button data-tab="history">🕘 History</button>
@@ -1523,8 +1523,8 @@ pageImages=function(){
       <button class="pbtn small" id="imCopyPrompt">📋 Prompt Copy</button></div>
       <label>Negative prompt (things to avoid)</label><input id="imNeg" class="pinput" placeholder="blurry, extra fingers, watermark">
       <label>Image Model</label><select id="imModel" class="pinput">
-        <option value="flux">Flux — best quality (Pollinations)</option>
-        <option value="turbo">Turbo — fast (Pollinations)</option></select>
+        <option value="flux">Flux — best quality</option>
+        <option value="turbo">Turbo — fast</option></select>
       <label>Style</label><select id="imStyle" class="pinput">${STYLES.map(s=>`<option>${s}</option>`).join('')}</select>
       <label>Aspect Ratio</label><select id="imRatio" class="pinput">
         <option value="1024x1024">1:1 Square</option><option value="1280x720">16:9 Wide</option>
@@ -1589,7 +1589,7 @@ pageImages=function(){
         <button class="pbtn" id="imRefLib">📚 From Library</button>
       </div>
       <div id="imRefList" class="plist"></div>
-      <p class="note">Choose a type for each reference: Face, Style, or Composition. These instructions are included in the prompt when generating. Please note: Pollinations does not read your photo pixel by pixel, so its influence works through the prompt.</p>
+      <p class="note">Choose a type for each reference: Face, Style, or Composition. These instructions are included in the prompt when generating. Please note: Our image service does not read your photo pixel by pixel, so its influence works through the prompt.</p>
     </section>
 
     <section data-sec="explore" class="hidden">
