@@ -57,12 +57,14 @@ async function transcribe(req,res,body){
 const _rl=new Map();
 function rateLimited(req,limit){const ip=String((req.headers&&req.headers['x-forwarded-for'])||(req.socket&&req.socket.remoteAddress)||'unknown').split(',')[0].trim();const now=Date.now();const arr=(_rl.get(ip)||[]).filter(t=>now-t<60000);arr.push(now);_rl.set(ip,arr);if(_rl.size>5000)_rl.clear();return arr.length>limit;}
 const BLOCKED=/\b(child sexual|csam|make a bomb|build a bomb|how to make explosives)\b/i;
+function nowInfo(){try{const now=new Date();const g=new Intl.DateTimeFormat('en-GB',{dateStyle:'full',timeStyle:'short',timeZone:'Asia/Karachi'}).format(now);const h=new Intl.DateTimeFormat('en-u-ca-islamic',{dateStyle:'full',timeZone:'Asia/Karachi'}).format(now);const hu=new Intl.DateTimeFormat('ur-PK-u-ca-islamic',{dateStyle:'full',timeZone:'Asia/Karachi'}).format(now);return ' Current date/time in Pakistan: '+g+'. Islamic (Hijri) date today: '+h+' ('+hu+'). Use these exact dates when asked; note Hijri date can differ by moon sighting in Pakistan.';}catch(e){return '';}}
+const CURRENT_RE=/\b(today|aj|aaj|abhi|current|latest|news|khabar|khabrein|trending|viral|social media|facebook|instagram|tiktok|youtube|twitter|waqia|waqea|hadsa|incident|date|tareekh|tarikh|hijri|islamic date|chand|ramadan|eid|muharram|price|qeemat|rate|dollar|gold|sona|weather|mausam|match|score|cricket|election|president|prime minister|wazir)\b|آج|ابھی|خبر|تاریخ|ہجری|اسلامی|واقعہ|حادثہ|موسم|قیمت/i;
 async function groundedOrPdf(req,res,body,messages){
   const parts=[];const hist=messages.slice(0,-1).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:typeof m.content==='string'?m.content:(m.content[0]&&m.content[0].text)||''}]}));
   const last=messages[messages.length-1];parts.push({text:typeof last.content==='string'?last.content:last.content[0].text});
   if(Array.isArray(last.content)&&last.content[1]){const m=last.content[1].image_url.url.match(/^data:(image\/[a-z+.-]+);base64,(.+)$/);if(m)parts.push({inline_data:{mime_type:m[1],data:m[2]}});}
   if(body.pdf&&typeof body.pdf==='string'){const m=body.pdf.match(/^data:application\/pdf;base64,(.+)$/);if(!m||m[1].length>14000000){res.write('data: '+JSON.stringify({error:'PDF is invalid or too large (max about 10 MB).'})+'\n\n');return;}parts.push({inline_data:{mime_type:'application/pdf',data:m[1]}});}
-  const payload={systemInstruction:{parts:[{text:SYSTEM_PROMPT}]},contents:[...hist,{role:'user',parts}]};
+  const payload={systemInstruction:{parts:[{text:SYSTEM_PROMPT+nowInfo()+' You have web search for current/social-media/news questions: use it, give the real latest information with sources, stories and context. Never say you do not know current events without searching.'}]},contents:[...hist,{role:'user',parts}]};
   if(body.search)payload.tools=[{google_search:{}}];
   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':API_KEY},body:JSON.stringify(payload)});
   const data=await r.json().catch(()=>({}));
@@ -102,7 +104,7 @@ module.exports = async (req, res) => {
       for (const w of demoReply(messages).split(/(?<=\s)/)) {
         res.write('data: ' + JSON.stringify({ delta: w }) + '\n\n');
       }
-    } else if (body && (body.search || body.pdf)) {
+    } else if (body && (body.pdf || CURRENT_RE.test(_lt))) { body.search=true;
       await groundedOrPdf(req,res,body,messages);
     } else {
       const upstream = await fetch(BASE_URL + '/chat/completions', {
@@ -113,7 +115,7 @@ module.exports = async (req, res) => {
           stream: true,
           temperature: 0.7,
           reasoning_effort: 'low',
-          messages: [{ role: 'system', content: SYSTEM_PROMPT + (body && body.voice ? ' This is a voice call: keep replies very brief, only 1-2 sentences, and respond quickly. Reply in the language the user speaks.' : '') }, ...messages],
+          messages: [{ role: 'system', content: SYSTEM_PROMPT + nowInfo() + ' Answer questions about history, stories, incidents, Islam, science, social media and general knowledge fully and accurately from your knowledge.' + (body && body.voice ? ' This is a voice call: keep replies very brief, only 1-2 sentences, and respond quickly. Reply in the language the user speaks.' : '') }, ...messages],
         }),
       });
       if (!upstream.ok || !upstream.body) {
