@@ -761,7 +761,7 @@ window.chatOptions=async function(chat){
   else return;
   saveChats();renderHistory();renderMessages();
 };
-$('chatMenuBtn').onclick=()=>{const c=activeChat();if(c)window.chatOptions(c);else toast('Open or start a chat first.');};
+if($('chatMenuBtn'))$('chatMenuBtn').onclick=()=>{const c=activeChat();if(c)window.chatOptions(c);else toast('Open or start a chat first.');};
 
 /* ---------- Images Studio (final version below) ---------- */
 function pageImages(){}
@@ -1181,50 +1181,6 @@ function useImageInChat(url,prompt){
   fetch(url).then(r=>r.blob()).then(blob=>{const fr=new FileReader();fr.onload=()=>{attachedImage=String(fr.result);els.preview.innerHTML='<img alt="Photo" src="'+attachedImage+'">';els.preview.classList.remove('hidden');els.input.value='Tell me about this image: '+(prompt||'');autoGrow();els.input.focus();};fr.readAsDataURL(blob);})
   .catch(()=>{els.input.value='Look at this image: '+url;autoGrow();});
 }
-
-/* Images deepen */
-const _pageImages=pageImages;
-pageImages=function(){_pageImages();
-  const card=panel.querySelector('.pgrid .pcard');
-  const extra=document.createElement('div');
-  extra.innerHTML=`<label>Negative prompt (things to avoid)</label><input id="imgNeg" class="pinput" placeholder="Example: blurry, extra fingers, text">
-  <label class="check"><input type="checkbox" id="imgSeedLock"> Seed lock (reuse the same style)</label>
-  <label>Seed number</label><input id="imgSeed" class="pinput" type="number" value="${Math.floor(Math.random()*999999)}">
-  <div class="row wrap"><button class="pbtn" id="imgEnhance">✨ Improve Prompt (AI)</button>
-  <button class="pbtn" id="imgCopyPrompt">📋 Prompt Copy</button></div><p class="note" id="imgStatus"></p>`;
-  card.appendChild(extra);
-  $('imgCopyPrompt').onclick=async()=>{await navigator.clipboard.writeText($('imgPrompt').value).catch(()=>{});toast('Prompt copied.');};
-  $('imgEnhance').onclick=async()=>{const p=$('imgPrompt').value.trim();if(!p){toast('Please enter a prompt first.');return;}
-    $('imgEnhance').textContent='⏳ Improving...';
-    try{const out=await aiText('Improve this image generation prompt. Reply with only the improved English prompt, detailed, no explanation:\n'+p);
-      if(out)$('imgPrompt').value=out;}catch{toast('The prompt could not be improved. Check your connection.');}
-    $('imgEnhance').textContent='✨ Improve Prompt (AI)';};
-  const fixImg=(img)=>{
-    if(img.dataset.p3)return;img.dataset.p3='1';
-    img.addEventListener('load',()=>{const s=$('imgStatus');if(s)s.textContent='✅ Your image is ready.';});
-    img.addEventListener('error',()=>{const s=$('imgStatus');if(s){s.innerHTML='❌ The image failed to load. ';p3btn(s,'↻ Retry',()=>$('imgGen').click());}});
-    try{const u=new URL(img.src);
-      if($('imgSeedLock')&&$('imgSeedLock').checked)u.searchParams.set('seed',$('imgSeed').value||'1');
-      const neg=$('imgNeg')?$('imgNeg').value.trim():'';
-      if(neg){const path=decodeURIComponent(u.pathname.replace('/prompt/',''));
-        if(!path.includes('avoid:'))u.pathname='/prompt/'+encodeURIComponent(path+', avoid: '+neg);}
-      if(u.href!==img.src)img.src=u.href;
-    }catch{}
-  };
-  const decorateHist=()=>{panel.querySelectorAll('#imgHist figure').forEach((fig,idx)=>{
-    if(fig.dataset.p3)return;fig.dataset.p3='1';
-    const img=fig.querySelector('img');if(!img)return;fixImg(img);
-    const row=document.createElement('div');row.className='row wrap';fig.appendChild(row);
-    const hist=store.get('muz_images',[]);const item=hist.find(i=>i.url===img.src)||hist[idx]||{};
-    p3btn(row,'⬇',async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(img.src)).blob());}catch{window.open(img.src,'_blank');}});
-    p3btn(row,'📋 Prompt',async()=>{await navigator.clipboard.writeText(item.prompt||'').catch(()=>{});toast('Prompt copied.');});
-    p3btn(row,'💬 Use in Chat',()=>useImageInChat(img.src,item.prompt));
-    p3btn(row,'🗑',async()=>{if(await askConfirm('Delete this from history?')){store.set('muz_images',store.get('muz_images',[]).filter(i=>i.url!==img.src));fig.remove();}});
-  });};
-  new MutationObserver(()=>{panel.querySelectorAll('#imgResult img').forEach(fixImg);decorateHist();})
-    .observe(panel,{childList:true,subtree:true});
-  decorateHist();
-};
 
 /* Library deepen */
 const _pageLibrary=pageLibrary;

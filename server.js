@@ -195,7 +195,7 @@ async function handleChat(req, res) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + API_KEY },
         body: JSON.stringify({
-          model: MODEL,
+          model:undefined,
           stream: true,
           temperature: 0.7,
           reasoning_effort: 'low',
@@ -246,7 +246,7 @@ async function handleChat(req, res) {
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/health') {
-    return sendJson(res, 200, { ok: true, name: 'MUZAMMIL AI', mode: API_KEY ? 'live' : 'demo', model: MODEL });
+    return sendJson(res, 200, { ok: true, name: 'MUZAMMIL AI', mode: API_KEY ? 'live' : 'demo', model:undefined});
   }
   if (url.pathname === '/api/admin') {
     securityHeaders(res);
@@ -268,6 +268,6 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, () => {
   console.log('==================================================');
   console.log('  MUZAMMIL AI chal raha hai:  http://localhost:' + PORT);
-  console.log('  Mode: ' + (API_KEY ? 'LIVE (model: ' + MODEL + ')' : 'DEMO (.env mein API key nahi hai)'));
+  console.log('  Mode: ' + (API_KEY ? 'LIVE (model:undefined
   console.log('==================================================');
 });
