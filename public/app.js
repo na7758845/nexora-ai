@@ -177,13 +177,8 @@ function messageEl(role, content, idx, msg) {
     const mk = (label, fn) => { const b=document.createElement('button'); b.type='button'; b.textContent=label; b.addEventListener('click',()=>fn(b)); actions.appendChild(b); return b; };
     mk('Copy', async (b)=>{ try{await navigator.clipboard.writeText(content);b.textContent='Copied';}catch{b.textContent='Copy nahi hua';} setTimeout(()=>b.textContent='Copy',1400); });
     if (role==='assistant') {
-      mk('🔊 Read Aloud', ()=>{ if(window.speechSynthesis){speechSynthesis.cancel(); speakText(content);} });
-      mk('↻ Regenerate', ()=>{ const c=activeChat(); if(!c||aborter)return; const prev=[...c.messages.slice(0,idx)].reverse().find(m=>m.role==='user'); if(!prev)return; c.messages=c.messages.slice(0,c.messages.indexOf(prev)); saveChats(); els.input.value=prev.content; sendMessage(); });
       mk('👍 Like', (b)=>{ const c=activeChat(); if(c&&c.messages[idx]){c.messages[idx].feedback='like';saveChats();b.textContent='👍 Liked';} });
       mk('👎 Dislike', (b)=>{ const c=activeChat(); if(c&&c.messages[idx]){c.messages[idx].feedback='dislike';saveChats();b.textContent='👎 Disliked';} });
-      mk('↗ Share', async ()=>{ const data={title:'MUZAMMIL AI',text:content}; if(navigator.share)await navigator.share(data).catch(()=>{}); else {await navigator.clipboard.writeText(content).catch(()=>{}); alert('Jawab copy ho gaya, jahan chaho paste kar do.');} });
-    } else {
-      mk('✏️ Edit', ()=>{ const c=activeChat(); if(!c||aborter)return; const t=prompt('Message edit karo:',content); if(t===null||!t.trim())return; c.messages=c.messages.slice(0,idx); saveChats(); els.input.value=t.trim(); sendMessage(); });
     }
     col.appendChild(actions);
   }
@@ -198,7 +193,6 @@ function renderMessages() {
   els.welcome.classList.toggle('hidden', !!has);
   if (has) {
     chat.messages.forEach((m,i)=>els.messages.appendChild(messageEl(m.role,m.content,i,m).wrap));
-    const fu=document.createElement('div'); fu.className='followups'; ['Isay aur tafseel se samjhao','Ek misaal do','Short mein batao'].forEach(q=>{const b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=()=>{els.input.value=q;sendMessage();};fu.appendChild(b);}); els.messages.appendChild(fu);
   }
   scrollBottom();
 }
@@ -807,7 +801,6 @@ function pageImages(){
       const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn';b.textContent=t;b.onclick=fn;$('imgActions').appendChild(b);};
       mk('⬇ Download',async()=>{try{const r=await fetch(url);download('muzammil-ai-image.jpg',await r.blob());}catch{window.open(url,'_blank');}});
       mk('💾 Library mein Save',()=>{window.addToLibrary({name:p.slice(0,40)||'image',type:'image',url});alert('Library mein save ho gayi.');});
-      mk('↗ Share',async()=>{if(navigator.share)await navigator.share({title:'MUZAMMIL AI Image',url}).catch(()=>{});else{await navigator.clipboard.writeText(url);alert('Link copy ho gaya.');}});
       mk('🔀 Variation',()=>$('imgGen').click());
       pageImagesRefreshHist();
     };
@@ -1763,8 +1756,6 @@ pageImages=function(){
     mk('↻ Regenerate',()=>generate(it.prompt));
     mk('🔀 Variations',()=>{showTab('variations');$i('imPrompt').value=it.prompt;$i('imCount').value='4';generate(it.prompt);});
     mk(it.fav?'⭐ Favorite':'☆ Favorite',()=>{markItem(it.id,{fav:!it.fav});renderActions();renderList();});
-    mk('↗ Share',async()=>{if(navigator.share)await navigator.share({title:'MUZAMMIL AI Image',url:it.url}).catch(()=>{});
-      else{await navigator.clipboard.writeText(it.url).catch(()=>{});alert('Link copy ho gaya.');}});
     mk('⛶ Full Screen',()=>{const img=$i('imResult').querySelector('img');
       if(img&&img.requestFullscreen)img.requestFullscreen().catch(()=>window.openZoom(it.url));else window.openZoom(it.url);});
     mk('🔍 Zoom',()=>window.openZoom(it.url));
