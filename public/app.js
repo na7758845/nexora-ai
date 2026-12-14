@@ -144,7 +144,7 @@ document.addEventListener('click', async (e) => {
 
 function scrollBottom() { els.chatWrap.scrollTop = els.chatWrap.scrollHeight; }
 
-function messageEl(role, content, idx) {
+function messageEl(role, content, idx, msg) {
   const wrap = document.createElement('div');
   wrap.className = 'msg ' + role;
   const avatar = document.createElement('div');
@@ -154,6 +154,22 @@ function messageEl(role, content, idx) {
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
   bubble.innerHTML = content ? renderMarkdown(content) : '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">Soch raha hai...</span>';
+  if (msg && msg.image) {
+    const im = document.createElement('img'); im.src = msg.image; im.alt = 'Tasveer'; im.className = 'chat-img';
+    im.onclick = () => { const z=$('zoomImg'); if(z){z.src=msg.image; $('zoomModal').classList.remove('hidden');} };
+    bubble.appendChild(im);
+    if (role === 'assistant') {
+      const row = document.createElement('div'); row.className = 'img-actions';
+      const mkB = (label, fn) => { const b=document.createElement('button'); b.type='button'; b.textContent=label; b.onclick=()=>fn(b); row.appendChild(b); };
+      mkB('⬇ Download', () => { const a=document.createElement('a'); a.href=msg.image; a.download='muzammil-ai-image.jpg'; a.click(); });
+      mkB('💾 Library', (b) => { if(window.addToLibrary) window.addToLibrary({name:'Chat tasveer '+(msg.prompt||'').slice(0,40),type:'image',dataUrl:msg.image,url:msg.image}); b.textContent='💾 Save ho gayi ✓'; });
+      mkB('✏️ Edit', () => { attachedImage = msg.image; els.preview.innerHTML='<img alt="Photo" src="'+msg.image+'">'; els.preview.classList.remove('hidden'); els.input.placeholder='Batao kya change karun? Misal: background beach kar do'; els.input.focus(); });
+      mkB('🔀 Dusri Version', () => { attachedImage = msg.image; els.input.value='Is tasveer ki dusri version banao, thoda alag andaz mein'; sendMessage(); });
+      mkB('↻ Regenerate', () => { els.input.value='Tasveer banao: '+(msg.prompt||''); sendMessage(); });
+      mkB('⛶ Full Screen', () => { const z=$('zoomImg'); if(z){z.src=msg.image; $('zoomModal').classList.remove('hidden');} });
+      bubble.appendChild(row);
+    }
+  }
   col.appendChild(bubble);
   if (content && idx !== undefined) {
     const actions = document.createElement('div');
@@ -181,7 +197,7 @@ function renderMessages() {
   const has = chat && chat.messages.length > 0;
   els.welcome.classList.toggle('hidden', !!has);
   if (has) {
-    chat.messages.forEach((m,i)=>els.messages.appendChild(messageEl(m.role,m.content,i).wrap));
+    chat.messages.forEach((m,i)=>els.messages.appendChild(messageEl(m.role,m.content,i,m).wrap));
     const fu=document.createElement('div'); fu.className='followups'; ['Isay aur tafseel se samjhao','Ek misaal do','Short mein batao'].forEach(q=>{const b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=()=>{els.input.value=q;sendMessage();};fu.appendChild(b);}); els.messages.appendChild(fu);
   }
   scrollBottom();
@@ -320,6 +336,83 @@ function buildPayload(chat){
   if(ins.length) msgs.unshift({role:'user',content:'[System instructions — in par amal karo, inka zikr mat karo] '+ins.join(' ')});
   return msgs;
 }
+
+/* ---------- Chat ke andar tasveer (create + asal photo edit) ---------- */
+function downscaleImage(dataUrl, max) {
+  return new Promise((resolve) => {
+    const im = new Image();
+    im.onload = () => {
+      const scale = Math.min(1, (max || 1024) / Math.max(im.width, im.height));
+      if (scale >= 1 && dataUrl.length < 900000) return resolve(dataUrl);
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.width * scale); c.height = Math.round(im.height * scale);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    im.onerror = () => resolve(dataUrl);
+    im.src = dataUrl;
+  });
+}
+function isImageCreate(t) {
+  const s = t.toLowerCase();
+  return /(tasveer|tasveir|image|photo|picture|drawing|poster|logo|تصویر|عکس)/.test(s) &&
+    /(banao|bana do|bana|create|generate|draw|make|design|بناؤ|بنا|بنادو)/.test(s);
+}
+function isImageEdit(t) {
+  const s = t.toLowerCase();
+  return /(background|پس منظر|lighting|roshni|kapde|kapray|clothes|garden|bagh|realistic|9:16|16:9|1:1|remove|hata|dusri version|doosri version|another version|variation|edit|change kar|badal|behtar kar|enhance|style badal|rang badal|sky|aasman)/.test(s);
+}
+function lastChatImage(chat) {
+  for (let i = chat.messages.length - 1; i >= 0; i--) if (chat.messages[i].image) return chat.messages[i].image;
+  return '';
+}
+function saveImageHistory(url, prompt, model) {
+  try {
+    const h = JSON.parse(localStorage.getItem('muz_images') || '[]');
+    h.unshift({ url, prompt, model: model || 'gemini-2.5-flash-image', date: Date.now(), settings: { source: 'chat' } });
+    localStorage.setItem('muz_images', JSON.stringify(h.slice(0, 60)));
+  } catch {}
+  if (window.__muzTrack) window.__muzTrack('image', 0);
+}
+async function generateChatImage(prompt, reference, bubble) {
+  bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">' +
+    (reference ? 'Tumhari photo edit ho rahi hai, chehra wahi rahega...' : 'Tasveer ban rahi hai...') + '</span>';
+  scrollBottom();
+  let data = null, errMsg = '';
+  try {
+    const res = await fetch('/api/image', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, reference: reference || '' }),
+    });
+    data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.image) errMsg = data.error || 'Tasveer nahi bani.';
+  } catch { errMsg = 'Image service se rabta nahi hua.'; }
+  if (data && data.image) {
+    const small = await downscaleImage(data.image, 1024);
+    saveImageHistory(small, prompt, data.model);
+    return { content: (reference ? 'Ho gaya bhai, tumhari photo edit kar di hai. Aur change chahiye to bol do.' : 'Ye lo bhai, tasveer tayyar hai. Change chahiye to bol do, misal: "background change kar do".'), image: small, prompt };
+  }
+  if (reference) {
+    /* Asal photo edit fail ho to dusri ajnabi tasveer kabhi nahi deni */
+    return { content: 'Maafi bhai, tumhari photo edit nahi ho saki: ' + errMsg + ' Main koi dusri ajnabi tasveer nahi dunga. Dobara koshish karo.', prompt };
+  }
+  /* Text-to-image fallback: Pollinations */
+  try {
+    bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span><span class="thinking-label">Tasveer ban rahi hai (dusri service se)...</span>';
+    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=1024&height=1024&seed=' + Math.floor(Math.random() * 999999) + '&nologo=true&model=flux';
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const blob = await r.blob();
+    if (!blob.type.startsWith('image/')) throw new Error('image nahi aayi');
+    const dataUrl = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsDataURL(blob); });
+    const small = await downscaleImage(dataUrl, 1024);
+    saveImageHistory(small, prompt, 'flux (Pollinations)');
+    return { content: 'Ye lo bhai, tasveer tayyar hai. Change chahiye to bol do.', image: small, prompt };
+  } catch {
+    return { content: 'Maafi bhai, tasveer nahi bani: ' + errMsg + ' Dobara koshish karo.', prompt };
+  }
+}
+
 async function sendMessage() {
   const text = els.input.value.trim() || (attachedImage ? 'Is tasveer ko dekho aur batao is mein kya hai.' : '');
   if (!text || aborter) return;
@@ -342,6 +435,19 @@ async function sendMessage() {
   const { wrap, bubble } = messageEl('assistant', '');
   els.messages.appendChild(wrap);
   scrollBottom();
+  const refImg = img || (isImageEdit(text) ? lastChatImage(chat) : '');
+  if (isImageCreate(text) || (refImg && isImageEdit(text))) {
+    setBusy(true);
+    try {
+      const refSmall = refImg ? await downscaleImage(refImg, 1024) : '';
+      const out = await generateChatImage(text, refSmall, bubble);
+      chat.messages.push({ role: 'assistant', content: out.content, image: out.image || '', prompt: out.prompt || text });
+    } catch (e) {
+      chat.messages.push({ role: 'assistant', content: 'Maafi bhai, tasveer mein masla aa gaya. Dobara koshish karo.' });
+    }
+    setBusy(false); saveChats(); renderMessages(); els.input.focus();
+    return;
+  }
   setBusy(true);
   aborter = new AbortController();
   let reply = '';
@@ -470,6 +576,8 @@ if (els.plus && els.file) {
     else if (k === 'documents') $('docInput').click();
     else if (k === 'create-image') document.querySelector('[data-page=images]').click();
     else if (k === 'library') openLibraryPicker();
+    else if (k === 'reference') { $('photoInput').click(); els.input.placeholder='Photo lag gayi — batao kya edit karun? Misal: background change kar do'; }
+    else if (k === 'drawing') openDrawing();
   }));
   ['photoInput','cameraInput','docInput'].forEach(id => { const el = $(id); if (el) el.addEventListener('change', () => { if (el.files && el.files[0]) handleAttachFile(el.files[0]); }); });
   function openLibraryPicker() {
@@ -497,6 +605,32 @@ if (els.plus && els.file) {
       };
       d.appendChild(b); list.appendChild(d);
     });
+  }
+
+  function openDrawing() {
+    let m = $('drawModal');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'drawModal'; m.className = 'modal hidden';
+      m.innerHTML = '<div class="modal-box"><div class="row"><h3 class="grow">✏️ Drawing banao</h3><button class="pbtn small" id="drawClose" type="button">✕</button></div>' +
+        '<canvas id="drawCanvas" width="640" height="480" style="width:100%;background:#fff;border-radius:12px;touch-action:none"></canvas>' +
+        '<div class="row wrap"><button class="pbtn" id="drawClear" type="button">🧹 Saaf Karo</button>' +
+        '<button class="pbtn primary" id="drawAttach" type="button">📎 Chat Mein Lagao</button>' +
+        '<button class="pbtn" id="drawSave" type="button">💾 Library Save</button></div></div>';
+      document.body.appendChild(m);
+      const cv = m.querySelector('#drawCanvas'), ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      let drawing = false, last = null;
+      const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; };
+      cv.addEventListener('pointerdown', (e) => { drawing = true; last = pos(e); cv.setPointerCapture(e.pointerId); });
+      cv.addEventListener('pointermove', (e) => { if (!drawing) return; const p = pos(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; });
+      cv.addEventListener('pointerup', () => drawing = false);
+      m.querySelector('#drawClose').onclick = () => m.classList.add('hidden');
+      m.querySelector('#drawClear').onclick = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); };
+      m.querySelector('#drawAttach').onclick = () => { attachedImage = cv.toDataURL('image/png'); els.preview.innerHTML = '<img alt="Drawing" src="' + attachedImage + '">'; els.preview.classList.remove('hidden'); m.classList.add('hidden'); els.input.focus(); };
+      m.querySelector('#drawSave').onclick = () => { if (window.addToLibrary) window.addToLibrary({ name: 'Drawing ' + new Date().toLocaleString(), type: 'image', dataUrl: cv.toDataURL('image/png') }); alert('Drawing Library mein save ho gayi.'); };
+    }
+    m.classList.remove('hidden');
   }
   $('libPickerClose').addEventListener('click', () => $('libraryPicker').classList.add('hidden'));
   document.addEventListener('click', (e) => { if (!e.target.closest('#plusMenu') && !e.target.closest('#plusBtn')) $('plusMenu').classList.add('hidden'); });
@@ -629,7 +763,7 @@ function pageImages(){
   <div class="tabs" id="imgTabs">
     <button data-tab="create" class="active">✨ Create</button><button data-tab="edit">✏️ Edit</button>
     <button data-tab="variations">🔀 Variations</button><button data-tab="history">🕘 History</button>
-    <button data-tab="mine">🖼️ My Images</button><button data-tab="reference">📌 Reference</button>
+    <button data-tab="mine">🖼️ My Images</button><button data-tab="reference">📌 Reference</button><button data-tab="explore">🌟 Explore</button>
   </div>`+`
   <div class="pgrid"><div class="pcard">
     <label>Tasveer ki tafseel (prompt)</label><textarea id="imgPrompt" rows="3" placeholder="Misal: paharon mein sunset, ek chhota sa ghar"></textarea>
@@ -1438,6 +1572,12 @@ pageImages=function(){
       <div id="imRefList" class="plist"></div>
       <p class="note">Har reference ka type chuno: Face / Style / Composition. Generate karte waqt ye hidayat prompt mein shamil ho jayegi. Sach: Pollinations asal photo ko pixel-by-pixel nahi parhta, is liye asar prompt ke zariye hota hai.</p>
     </section>
+
+    <section data-sec="explore" class="hidden">
+      <label>🌟 Explore — misal par dabao, waisa hi style tumhari tasveer mein lagega</label>
+      <div class="row wrap" id="imExploreCats"></div>
+      <div class="explore-grid" id="imExploreGrid"></div>
+    </section>
    </div>
    <div class="pcard img-workspace">
      <h3 class="ph3">Result</h3>
@@ -1471,6 +1611,40 @@ pageImages=function(){
     renderList(); renderRefs();
   }
   $i('imgTabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+
+  const EXPLORE=[
+    ['Islamic Art','beautiful modern mosque at sunset, golden light, Islamic architecture','Islamic Design'],
+    ['Islamic Art','ornate Islamic geometric pattern, gold and teal, intricate','Islamic Design'],
+    ['Nature','green mountains and lake at sunrise, mist, photorealistic','Realistic Photography'],
+    ['Nature','waterfall in lush forest, rainbow, cinematic light','Cinematic'],
+    ['Architecture','modern luxury house exterior at dusk, warm lights','Realistic Photography'],
+    ['Architecture','old city street with colorful buildings, golden hour','Cinematic'],
+    ['Portraits','professional portrait of a smiling man in suit, studio light','Professional Portrait'],
+    ['Portraits','elegant woman portrait, soft window light, photorealistic','Professional Portrait'],
+    ['3D Art','cute 3D robot character, Pixar style, studio render','3D'],
+    ['Anime','anime girl in Tokyo street, cherry blossoms, vibrant','Anime'],
+    ['Cartoon','funny cartoon cat chef cooking, bright colors','Cartoon'],
+    ['Product','perfume bottle product photography, black background, luxury','Product Photography'],
+    ['Posters','motivational poster, mountain climber at dawn, bold space for text','Poster Design'],
+    ['Logos','minimal gold lion logo on black, luxury brand','Logo Design'],
+    ['Digital Art','futuristic city with flying cars, neon, digital art','Digital Art'],
+    ['Photorealistic','white horse running on beach at sunset, photorealistic','Realistic Photography'],
+  ];
+  let exploreCat='Sab';
+  function renderExplore(){
+    const cats=['Sab',...new Set(EXPLORE.map(e=>e[0]))];
+    const cw=$i('imExploreCats'); cw.innerHTML='';
+    cats.forEach(c=>{const b=document.createElement('button');b.className='pbtn small'+(c===exploreCat?' primary':'');b.textContent=c;b.onclick=()=>{exploreCat=c;renderExplore();};cw.appendChild(b);});
+    const g=$i('imExploreGrid'); g.innerHTML='';
+    EXPLORE.filter(e=>exploreCat==='Sab'||e[0]===exploreCat).forEach((e,idx)=>{
+      const seed=1000+idx*17+e[0].length;
+      const d=document.createElement('figure');d.className='explore-item';
+      d.innerHTML='<img loading="lazy" alt="" src="https://image.pollinations.ai/prompt/'+encodeURIComponent(e[1])+'?width=400&height=400&seed='+seed+'&nologo=true&model=turbo"><figcaption>'+esc(e[0])+' — '+esc(e[1].slice(0,50))+'…</figcaption>';
+      d.onclick=()=>{showTab('create');$i('imPrompt').value=e[1];$i('imStyle').value=e[2];$i('imPrompt').focus();};
+      g.appendChild(d);
+    });
+  }
+  renderExplore();
   const qu=$i('imQuickUpload'); if(qu)qu.onclick=()=>{showTab('edit');$i('imEditFile').click();};
   $i('imRefStr').oninput=()=>$i('imRefStrVal').textContent=$i('imRefStr').value;
   $i('imStyleStr').oninput=()=>$i('imStyleStrVal').textContent=$i('imStyleStr').value;
@@ -1670,10 +1844,21 @@ pageImages=function(){
   $i('imEditAI').onclick=async()=>{
     if(!editOriginal){alert('Pehle photo upload karo ya History se Edit dabao.');return;}
     const opt=$i('imEditOpt').value,extra=$i('imEditPrompt').value.trim();
-    const p=opt+(extra?': '+extra:'')+', preserve the main subject and face as much as possible, photorealistic';
-    showTab('create');$i('imPrompt').value=p;$i('imCount').value='1';
-    await generate(p);
-    if(current){markItem(current.id,{kind:'edited'});showCompare(editOriginal,current.url);}
+    const p=opt+(extra?': '+extra:'');
+    $i('imEditStatus').textContent='⏳ Tumhari asal photo edit ho rahi hai, chehra wahi rahega...';
+    try{
+      const refSmall=await downscaleImage(editOriginal,1024);
+      const res=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p,reference:refSmall})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok||!data.image) throw new Error(data.error||'Edit nahi hua.');
+      const small=await downscaleImage(data.image,1024);
+      const item={id:uid(),url:small,prompt:p,model:data.model||'gemini-2.5-flash-image',date:Date.now(),kind:'edited',settings:{edit:opt},reference:'uploaded photo'};
+      const list=images();list.unshift(item);saveImages(list);current=item;
+      showResult(item);showCompare(editOriginal,small);renderList();
+      $i('imEditStatus').textContent='✅ Edit tayyar hai — ye tumhari asal photo hi hai, sirf manga gaya change hua hai. Neeche Before/After dekho.';
+    }catch(e){
+      $i('imEditStatus').textContent='❌ '+e.message+' Koi dusri ajnabi tasveer nahi di gayi.';
+    }
   };
   $i('imEditLocal').onclick=()=>{
     if(!editOriginal){alert('Pehle photo upload karo.');return;}

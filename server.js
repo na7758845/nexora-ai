@@ -8,6 +8,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const adminHandler = require('./api/admin');
+const imageHandler = require('./api/image');
 
 // ---------- .env loader (koi package nahi chahiye) ----------
 (function loadEnv() {
@@ -249,6 +250,10 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/api/admin') {
     securityHeaders(res);
     return adminHandler(req, res);
+  }
+  if (url.pathname === '/api/image') {
+    securityHeaders(res);
+    return imageHandler(req, res);
   }
   if (url.pathname === '/api/chat') {
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'Method not allowed' });
