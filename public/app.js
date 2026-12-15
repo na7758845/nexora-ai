@@ -510,17 +510,32 @@ function setBusy(busy) {
 }
 
 let spokenUpTo = 0;
+/* Automatic language/script detection: Urdu script, Roman Urdu, Hindi, English. */
+function detectTextLang(text) {
+  const t = String(text || '');
+  if (/[\u0900-\u097F]/.test(t)) return 'hi-IN';
+  if (/[\u0600-\u06FF]/.test(t)) return 'ur-PK';
+  const words = t.toLowerCase().replace(/[^a-z\s'-]/g, ' ').split(/\s+/).filter(Boolean);
+  const romanUrdu = new Set('mujhe mera meri main mein hum aap tum hai hain kar karo karna chahiye nahi kya kyun kaise kahan batao btao samjhao likho banao banana banani bhai yaar assalam alaikum walaikum shukriya tasveer acha theek bilkul zaroor raha rahi gaya gayi hoga hogi sakta sakti chahta chahti'.split(' '));
+  const english = new Set('the and or what why how where who is are was were do does can could should would will please thanks thank hello welcome help explain write make create tell give show'.split(' '));
+  let u = 0, e = 0;
+  for (const w of words) { if (romanUrdu.has(w)) u++; if (english.has(w)) e++; }
+  if (/\b(assalam|alaikum|mujhe|chahiye|banani|banao|karo|batao|samjhao|shukriya)\b/i.test(t)) u += 2;
+  if (u >= 2 && u >= e) return 'ur-PK'; // Roman Urdu: speak/listen with Urdu voice, reply stays Roman Urdu
+  if (u === 1 && e === 0 && words.length <= 4) return 'ur-PK';
+  return 'en-US';
+}
 function speakText(text, onend) {
   if (!window.speechSynthesis) { if (onend) onend(); return; }
   const clean = text.replace(/[*#`_>]/g, '').trim();
   if (!clean) { if (onend) onend(); return; }
   const u = new SpeechSynthesisUtterance(clean);
-  const isUrdu = /[\u0600-\u06FF]/.test(clean);
-  u.lang = isUrdu ? 'ur-PK' : 'en-US';
+  u.lang = detectTextLang(clean);
   localStorage.setItem('voice_lang', u.lang);
   const voices = speechSynthesis.getVoices();
-  const v = voices.find(x => x.lang && x.lang.toLowerCase().startsWith(isUrdu ? 'ur' : 'en'))
-    || (isUrdu ? voices.find(x => x.lang && x.lang.toLowerCase().startsWith('hi')) : null);
+  const prefix = u.lang.slice(0, 2).toLowerCase();
+  const v = voices.find(x => x.lang && x.lang.toLowerCase().startsWith(prefix))
+    || (prefix === 'ur' ? voices.find(x => x.lang && x.lang.toLowerCase().startsWith('hi')) : null);
   if (v) u.voice = v;
   u.rate = Number(localStorage.getItem('muz_voice_rate')) || 0.95; u.pitch = Number(localStorage.getItem('muz_voice_pitch')) || 1;
   if (onend) u.onend = onend;
@@ -534,10 +549,10 @@ function buildPayload(chat){
     const st=JSON.parse(localStorage.getItem('muz_settings')||'{}');
     if(st.instructions) ins.push('Custom instructions: '+st.instructions);
     const mems=JSON.parse(localStorage.getItem('muz_memories')||'[]'); if(mems.length) ins.push('Saved memories about the user (use naturally): '+mems.map(m=>m.text).join('; '));
-    if(st.language) ins.push('Preferred language: '+st.language);
+    if(st.language && !/auto/i.test(st.language)) ins.push('Preferred language only if the latest user message is ambiguous: '+st.language+'. The latest user message language/script always wins.');
     if(st.personality) ins.push('Personality/style: '+st.personality);
     const asst=JSON.parse(localStorage.getItem('muz_assistants')||'[]').find(a=>a.id===localStorage.getItem('muz_active_assistant'));
-    if(asst) ins.push('You are '+asst.name+'. '+(asst.description||'')+' '+(asst.instructions||'')+' Style: '+(asst.style||'')+' Language: '+(asst.language||''));
+    if(asst) ins.push('You are '+asst.name+'. '+(asst.description||'')+' '+(asst.instructions||'')+' Style: '+(asst.style||'')+' Assistant language only if the latest user message is ambiguous: '+(asst.language||'')+'. The latest user message language/script always wins.');
     const proj=JSON.parse(localStorage.getItem('muz_projects')||'[]').find(p=>p.id===chat.projectId);
     if(proj) ins.push('Project: '+proj.name+'. '+(proj.instructions||''));
   }catch{}
@@ -648,6 +663,7 @@ async function sendMessage() {
     chats.unshift(chat);
     activeId = chat.id;
   }
+  try { localStorage.setItem('voice_lang', detectTextLang(text)); } catch {}
   chat.messages.push(img ? { role: 'user', content: text, image: img } : { role: 'user', content: text });
   if (!chat.title || chat.title === 'New Chat') chat.title = text.slice(0, 42);
   saveChats(); renderHistory(); renderMessages();
@@ -1229,10 +1245,10 @@ function pageExplore(){
 /* ---------- Voice page ---------- */
 function pageVoice(){
   const voices=window.speechSynthesis?speechSynthesis.getVoices():[];
-  panel.innerHTML=head('🎙️ Voice Mode','Speak and the AI will reply by voice. Urdu questions get Urdu replies; English gets English.')+`
+  panel.innerHTML=head('🎙️ Voice Mode','Speak and the AI will reply by voice in the same language: Urdu script, Roman Urdu, Hindi or English.')+`
   <div class="pcard">
     <button class="pbtn primary big" id="vStart">📞 Start Voice Call</button>
-    <label>Voice language</label><select id="vLang"><option value="ur-PK">Urdu</option><option value="en-US">English</option></select>
+    <label>Voice language</label><select id="vLang"><option value="ur-PK">Urdu / Roman Urdu</option><option value="hi-IN">Hindi</option><option value="en-US">English</option></select>
     <label>Choose a voice (device voices)</label><select id="vVoice">${voices.map((v,i)=>`<option value="${i}">${esc(v.name)} (${esc(v.lang)})</option>`).join('')||'<option>Default voice</option>'}</select>
     <button class="pbtn" id="vTest">🔊 Test Voice</button>
     <p class="note">Voice works best in Chrome or Edge. You will need to allow microphone access the first time. During a call, ✕ ends the call and 🎤 mutes or unmutes the microphone.</p>
