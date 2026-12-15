@@ -590,3 +590,8 @@ body.light .search-box input{background:#fff!important;border-color:#ddd4c0!impo
 
 .page-back-btn{position:relative;z-index:5;pointer-events:auto;touch-action:manipulation;cursor:pointer}
 .page-panel{position:relative;z-index:1}
+
+/* Read Aloud */
+.msg-actions button{min-height:36px;touch-action:manipulation}
+.msg-actions button.read-aloud-btn.speaking{color:#c9a45c!important;border-color:#c9a45c!important}
+body.light .msg-actions button.read-aloud-btn.speaking{color:#8a6d2f!important;border-color:#8a6d2f!important}

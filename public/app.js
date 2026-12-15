@@ -488,6 +488,14 @@ function messageEl(role, content, idx, msg) {
     if (role==='assistant') {
       mk('👍 Like', (b)=>{ const c=activeChat(); if(c&&c.messages[idx]){c.messages[idx].feedback='like';saveChats();b.textContent='👍 Liked';} });
       mk('👎 Dislike', (b)=>{ const c=activeChat(); if(c&&c.messages[idx]){c.messages[idx].feedback='dislike';saveChats();b.textContent='👎 Disliked';} });
+      const readId = readAloudId(idx, content);
+      const readBtn = mk('🔊 Read Aloud', () => toggleReadAloud(readId, content, readBtn, pauseBtn));
+      readBtn.classList.add('read-aloud-btn');
+      readBtn.setAttribute('aria-label', 'Read this reply aloud');
+      const pauseBtn = mk('⏸ Pause', () => toggleReadAloudPause(readId, readBtn, pauseBtn));
+      pauseBtn.classList.add('read-aloud-pause', 'hidden');
+      pauseBtn.setAttribute('aria-label', 'Pause or resume reading');
+      syncReadAloudButtons(readId, readBtn, pauseBtn);
     }
     col.appendChild(actions);
   }
@@ -611,21 +619,125 @@ function detectTextLang(text) {
   if (u === 1 && e === 0 && words.length <= 4) return 'ur-PK';
   return 'en-US';
 }
-function speakText(text, onend) {
-  if (!window.speechSynthesis) { if (onend) onend(); return; }
-  const clean = text.replace(/[*#`_>]/g, '').trim();
-  if (!clean) { if (onend) onend(); return; }
-  const u = new SpeechSynthesisUtterance(clean);
-  u.lang = detectTextLang(clean);
-  localStorage.setItem('voice_lang', u.lang);
-  const voices = speechSynthesis.getVoices();
+function cleanSpeechText(text) {
+  return String(text || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/^\s*\d+[.)]\s+/gm, '')
+    .replace(/[*#`_>|~]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function makeUtterance(text, lang) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang || detectTextLang(text);
+  try { localStorage.setItem('voice_lang', u.lang); } catch {}
+  const voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
   const prefix = u.lang.slice(0, 2).toLowerCase();
-  const v = voices.find(x => x.lang && x.lang.toLowerCase().startsWith(prefix))
+  const v = voices.find(x => x.lang && x.lang.toLowerCase() === u.lang.toLowerCase())
+    || voices.find(x => x.lang && x.lang.toLowerCase().startsWith(prefix))
     || (prefix === 'ur' ? voices.find(x => x.lang && x.lang.toLowerCase().startsWith('hi')) : null);
   if (v) u.voice = v;
-  u.rate = Number(localStorage.getItem('muz_voice_rate')) || 0.95; u.pitch = Number(localStorage.getItem('muz_voice_pitch')) || 1;
+  u.rate = Number(localStorage.getItem('muz_voice_rate')) || 0.95;
+  u.pitch = Number(localStorage.getItem('muz_voice_pitch')) || 1;
+  return u;
+}
+function speakText(text, onend) {
+  if (!window.speechSynthesis) { if (onend) onend(); return; }
+  const clean = cleanSpeechText(text);
+  if (!clean) { if (onend) onend(); return; }
+  const u = makeUtterance(clean);
   if (onend) u.onend = onend;
   speechSynthesis.speak(u);
+}
+
+/* ---------- Read Aloud (🔊) under every AI reply ---------- */
+let readAloudState = null; // {id, session, paused, mainBtn, pauseBtn}
+let readAloudSession = 0;
+function readAloudId(idx, content) {
+  let h = 0; const s = String(content || '');
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return (typeof activeId !== 'undefined' && activeId ? activeId : 'chat') + ':' + idx + ':' + h;
+}
+function syncReadAloudButtons(id, mainBtn, pauseBtn) {
+  const active = readAloudState && readAloudState.id === id;
+  if (active) { readAloudState.mainBtn = mainBtn; readAloudState.pauseBtn = pauseBtn; }
+  mainBtn.textContent = active ? '⏹ Stop' : '🔊 Read Aloud';
+  mainBtn.classList.toggle('speaking', !!active);
+  mainBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  pauseBtn.classList.toggle('hidden', !active);
+  pauseBtn.textContent = active && readAloudState.paused ? '▶ Resume' : '⏸ Pause';
+}
+function resetReadAloudButtons() {
+  if (!readAloudState) return;
+  const { mainBtn, pauseBtn } = readAloudState;
+  readAloudState = null;
+  if (mainBtn) { mainBtn.textContent = '🔊 Read Aloud'; mainBtn.classList.remove('speaking'); mainBtn.setAttribute('aria-pressed', 'false'); }
+  if (pauseBtn) { pauseBtn.textContent = '⏸ Pause'; pauseBtn.classList.add('hidden'); }
+}
+function stopReadAloud() {
+  readAloudSession++;
+  resetReadAloudButtons();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+}
+function speechChunks(text) {
+  const parts = text.match(/[^.!?؟۔\n]+[.!?؟۔]?/g) || [text];
+  const chunks = [];
+  for (let part of parts) {
+    part = part.trim();
+    while (part.length > 220) {
+      let cut = part.lastIndexOf(' ', 220);
+      if (cut < 80) cut = 220;
+      chunks.push(part.slice(0, cut).trim());
+      part = part.slice(cut).trim();
+    }
+    if (part) chunks.push(part);
+  }
+  return chunks.filter(Boolean);
+}
+function toggleReadAloud(id, content, mainBtn, pauseBtn) {
+  if (readAloudState && readAloudState.id === id) { stopReadAloud(); return; }
+  if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+    toast('Read aloud is not supported in this browser. Please use Chrome or Edge.');
+    return;
+  }
+  const clean = cleanSpeechText(content);
+  if (!clean) { toast('Nothing to read aloud in this reply.'); return; }
+  stopReadAloud(); // stop any other reply / voice-call speech first
+  const session = ++readAloudSession;
+  const lang = detectTextLang(clean);
+  const chunks = speechChunks(clean);
+  readAloudState = { id, session, paused: false, mainBtn, pauseBtn };
+  syncReadAloudButtons(id, mainBtn, pauseBtn);
+  let remaining = chunks.length;
+  const finishOne = () => {
+    if (!readAloudState || readAloudState.session !== session) return;
+    if (--remaining <= 0) resetReadAloudButtons();
+  };
+  for (const chunk of chunks) {
+    const u = makeUtterance(chunk, lang);
+    u.onend = finishOne;
+    u.onerror = (e) => {
+      if (e && (e.error === 'interrupted' || e.error === 'canceled')) return;
+      finishOne();
+    };
+    speechSynthesis.speak(u);
+  }
+}
+function toggleReadAloudPause(id, mainBtn, pauseBtn) {
+  if (!readAloudState || readAloudState.id !== id || !window.speechSynthesis) return;
+  if (readAloudState.paused) {
+    speechSynthesis.resume();
+    readAloudState.paused = false;
+  } else {
+    speechSynthesis.pause();
+    readAloudState.paused = true;
+  }
+  syncReadAloudButtons(id, mainBtn, pauseBtn);
 }
 let promptMode = '';
 function buildPayload(chat){
