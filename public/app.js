@@ -470,12 +470,12 @@ function messageEl(role, content, idx, msg) {
     if (role === 'assistant') {
       const row = document.createElement('div'); row.className = 'img-actions';
       const mkB = (label, fn) => { const b=document.createElement('button'); b.type='button'; b.textContent=label; b.onclick=()=>fn(b); row.appendChild(b); };
-      mkB('⬇ Download', () => { const a=document.createElement('a'); a.href=msg.image; a.download='muzammil-ai-image.jpg'; a.click(); });
+      mkB('⬇ HD Download', () => { const a=document.createElement('a'); a.href=msg.image; a.download='muzammil-ai-image.jpg'; a.click(); });
       mkB('💾 Library', (b) => { if(window.addToLibrary&&window.addToLibrary({name:'Chat image '+(msg.prompt||'').slice(0,40),type:'image',dataUrl:msg.image,url:msg.image})) b.textContent='💾 Saved ✓'; });
       mkB('✏️ Edit', () => { attachedImage = msg.image; els.preview.innerHTML='<img alt="Photo" src="'+msg.image+'">'; els.preview.classList.remove('hidden'); els.input.placeholder='Message MUZAMMIL AI'; els.input.focus(); });
-      mkB('🔀 Another Version', () => { attachedImage = msg.image; els.input.value='Create another version of this image in a slightly different style'; sendMessage(); });
+      mkB('🔀 Variations', () => { attachedImage = msg.image; els.input.value='Create another version of this image in a slightly different style'; sendMessage(); });
       mkB('↻ Regenerate', () => { els.input.value='Create an image: '+(msg.prompt||''); sendMessage(); });
-      mkB('⛶ Full Screen', () => { const z=$('zoomImg'); if(z){z.src=msg.image; $('zoomModal').classList.remove('hidden');} });
+      mkB('👁 Preview', () => { const z=$('zoomImg'); if(z){z.src=msg.image; $('zoomModal').classList.remove('hidden');} });
       bubble.appendChild(row);
     }
   }
@@ -1804,12 +1804,20 @@ pageImages=function(){
     img.onclick=()=>window.openZoom(item.url);
     $i('imResult').appendChild(img);
     const box=$i('imActions');box.innerHTML='';
-    const b=document.createElement('button');b.className='pbtn primary big';b.textContent='⬇ Download';
+    const b=document.createElement('button');b.className='pbtn primary big';b.textContent='⬇ HD Download';
     b.onclick=async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(item.url)).blob());}catch{window.open(item.url,'_blank');}};
     box.appendChild(b);
     const s=document.createElement('button');s.className='pbtn big';s.textContent='💾 Save to Library';
     s.onclick=()=>{if(window.addToLibrary({name:(item.prompt||'image').slice(0,40),type:'image',url:item.url,dataUrl:item.url.startsWith('data:')?item.url:undefined},'images'))toast('Saved to your Library.');};
     box.appendChild(s);
+    const pv=document.createElement('button');pv.className='pbtn big';pv.textContent='👁 Preview';
+    pv.onclick=()=>window.openZoom(item.url);box.appendChild(pv);
+    const vr=document.createElement('button');vr.className='pbtn big';vr.textContent='🔀 Variations';
+    vr.onclick=()=>{if(!requireSignIn('images'))return;run('Create another version of this image in a slightly different style, keep the same subject',item.url);};
+    box.appendChild(vr);
+    const rg=document.createElement('button');rg.className='pbtn big';rg.textContent='↻ Regenerate';
+    rg.onclick=()=>{if(!requireSignIn('images'))return;const pr=(item.prompt||$i('imPrompt').value.trim());if(!pr){toast('Please write what image you want first.');return;}run(pr,'');};
+    box.appendChild(rg);
   }
   function renderList(){
     const box=$i('imList');const list=images();
@@ -1829,7 +1837,10 @@ pageImages=function(){
     const r=new FileReader();
     r.onload=()=>{myPhoto=String(r.result);
       $i('imResult').innerHTML='<img src="'+myPhoto+'" alt="My photo">';
-      $i('imActions').innerHTML='';
+      const _box=$i('imActions');_box.innerHTML='';
+      const _vr=document.createElement('button');_vr.className='pbtn big';_vr.textContent='🔀 Variations';
+      _vr.onclick=()=>{if(!requireSignIn('images'))return;run('Create another version of this photo in a slightly different style, keep the same person and face',myPhoto);};
+      _box.appendChild(_vr);
       $i('imStatus').textContent='✅ Your photo is ready. Now write what change you want above, then tap "Edit My Photo".';};
     r.readAsDataURL(f);
   };
