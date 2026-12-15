@@ -1569,7 +1569,7 @@ async function pageAdmin(){
     const s=adminStats();
     const card=(icon,label,value,sub)=>`<div class="admin-card"><div class="admin-card-icon">${icon}</div><strong>${value}</strong><span>${label}</span>${sub?`<small>${sub}</small>`:''}</div>`;
     body.innerHTML=`
-      <div class="row wrap"><span class="note">✅ Signed in as owner · Model: <strong>${esc(server.model||'')}</strong> · Mode: <strong>${esc(server.mode||'')}</strong> · Server time: ${esc(server.serverTime||'')}</span>
+      <div class="row wrap"><span class="note">✅ Signed in as owner · Mode: <strong>${esc(server.mode||'')}</strong> · Server time: ${esc(server.serverTime||'')}</span>
       <button class="pbtn small" id="adminLogout">Logout</button>
       <button class="pbtn small" id="adminRefresh">↻ Refresh</button></div>
       <p class="note" style="font-weight:700">⚠️ Please note: this is <u>this browser's data</u>. Data for all users will be available once accounts and a database are connected — currently each user's data stays in their own browser, not on the server.</p>
