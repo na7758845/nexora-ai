@@ -246,6 +246,12 @@ function activeChat() { return chats.find((c) => c.id === activeId) || null; }
   sb.auth.onAuthStateChange((event, session) => {
     user = (session && session.user) || null;
     if (user){
+      /* Return to the premium feature the guest originally selected. */
+      try{
+        const pending=sessionStorage.getItem('muz_pending_page');
+        if(pending){sessionStorage.removeItem('muz_pending_page');
+          setTimeout(()=>{if(window.__muzOpenPage)window.__muzOpenPage(pending);},0);}
+      }catch{}
       if (syncedFor !== user.id){
         syncedFor = user.id;
         setState('syncing', '');
@@ -258,6 +264,47 @@ function activeChat() { return chats.find((c) => c.id === activeId) || null; }
   });
   window.addEventListener('online', () => { if (user) scheduleFlush(); });
 })();
+
+/* ---------- Guest gating ----------
+   Basic chat is free for guests. Premium features (image create/edit,
+   Projects, permanent Library saves, saved custom assistants) require a
+   real Google sign-in. The selected feature page is kept in sessionStorage
+   so the user returns to it right after signing in. */
+function muzSignedIn(){return !!(window.__muzCloud&&window.__muzCloud.user);}
+function showSignInPopup(){
+  if(document.getElementById('signInPopup'))return;
+  const ov=document.createElement('div');
+  ov.id='signInPopup';ov.className='modal app-modal';
+  ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');
+  ov.innerHTML='<div class="modal-box signin-box">'
+    +'<p class="signin-urdu" dir="rtl" lang="ur">یہ فیچر استعمال کرنے کے لیے آپ کو اپنے Google اکاؤنٹ سے سائن اپ کرنا ہوگا۔ براہِ کرم پہلے اپنا اکاؤنٹ بنائیں یا لاگ اِن کریں۔</p>'
+    +'<p class="signin-english">Sign up with your Google account to use this feature.</p>'
+    +'<div class="signin-btns">'
+    +'<button type="button" class="pbtn primary" id="signInGoogle">Continue with Google</button>'
+    +'<button type="button" class="pbtn" id="signInLogin">Log In</button>'
+    +'<button type="button" class="pbtn" id="signInCancel">Cancel</button>'
+    +'</div></div>';
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();
+  const go=()=>{close();if(window.__muzCloud)window.__muzCloud.signIn();};
+  ov.querySelector('#signInGoogle').onclick=go;
+  ov.querySelector('#signInLogin').onclick=go;
+  const cancel=()=>{try{sessionStorage.removeItem('muz_pending_page');}catch{}close();};
+  ov.querySelector('#signInCancel').onclick=cancel;
+  ov.addEventListener('click',e=>{if(e.target===ov)cancel();});
+}
+function requireSignIn(featurePage){
+  if(muzSignedIn())return true;
+  if(window.__muzCloud&&window.__muzCloud.state==='loading'){
+    toast('Checking sign-in status... please try again in a moment.');
+    return false;
+  }
+  try{sessionStorage.setItem('muz_pending_page',featurePage||'account');}catch{}
+  showSignInPopup();
+  return false;
+}
+window.__muzRequireSignIn=requireSignIn;
+window.__muzSignedIn=muzSignedIn;
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 /* Usage counters (sirf is browser mein, chat ka text kabhi save nahi hota).
@@ -393,7 +440,7 @@ function messageEl(role, content, idx, msg) {
       const row = document.createElement('div'); row.className = 'img-actions';
       const mkB = (label, fn) => { const b=document.createElement('button'); b.type='button'; b.textContent=label; b.onclick=()=>fn(b); row.appendChild(b); };
       mkB('⬇ Download', () => { const a=document.createElement('a'); a.href=msg.image; a.download='muzammil-ai-image.jpg'; a.click(); });
-      mkB('💾 Library', (b) => { if(window.addToLibrary) window.addToLibrary({name:'Chat image '+(msg.prompt||'').slice(0,40),type:'image',dataUrl:msg.image,url:msg.image}); b.textContent='💾 Saved ✓'; });
+      mkB('💾 Library', (b) => { if(window.addToLibrary&&window.addToLibrary({name:'Chat image '+(msg.prompt||'').slice(0,40),type:'image',dataUrl:msg.image,url:msg.image})) b.textContent='💾 Saved ✓'; });
       mkB('✏️ Edit', () => { attachedImage = msg.image; els.preview.innerHTML='<img alt="Photo" src="'+msg.image+'">'; els.preview.classList.remove('hidden'); els.input.placeholder='Message MUZAMMIL AI'; els.input.focus(); });
       mkB('🔀 Another Version', () => { attachedImage = msg.image; els.input.value='Create another version of this image in a slightly different style'; sendMessage(); });
       mkB('↻ Regenerate', () => { els.input.value='Create an image: '+(msg.prompt||''); sendMessage(); });
@@ -652,6 +699,10 @@ async function sendMessage() {
   const text = els.input.value.trim() || (attachedImage ? 'Look at this image and tell me what is in it.' : '');
   if (!text || aborter) return;
   if (localStorage.getItem('muz_suspended')==='1') { toast('This account has been suspended by the owner in this browser. Chat is disabled.'); return; }
+  /* Image generation/editing is a signed-in feature; plain chat stays free. */
+  const _chat0=activeChat();
+  const _ref0=attachedImage||(_chat0&&isImageEdit(text)?lastChatImage(_chat0):'');
+  if((isImageCreate(text)||(_ref0&&isImageEdit(text)))&&!requireSignIn('images'))return;
   if (window.__muzTrack) window.__muzTrack('chat', text.length);
   const img = attachedImage; attachedImage = ''; const pdf = attachedPdf; attachedPdf=''; if (els.preview) { els.preview.innerHTML=''; els.preview.classList.add('hidden'); }
   els.input.value = '';
@@ -867,7 +918,7 @@ if (els.plus && els.file) {
       m.querySelector('#drawClose').onclick = () => m.classList.add('hidden');
       m.querySelector('#drawClear').onclick = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); };
       m.querySelector('#drawAttach').onclick = () => { attachedImage = cv.toDataURL('image/png'); els.preview.innerHTML = '<img alt="Drawing" src="' + attachedImage + '">'; els.preview.classList.remove('hidden'); m.classList.add('hidden'); els.input.focus(); };
-      m.querySelector('#drawSave').onclick = () => { if (window.addToLibrary) window.addToLibrary({ name: 'Drawing ' + new Date().toLocaleString(), type: 'image', dataUrl: cv.toDataURL('image/png') }); toast('Drawing saved to your Library.'); };
+      m.querySelector('#drawSave').onclick = () => { if (window.addToLibrary&&window.addToLibrary({ name: 'Drawing ' + new Date().toLocaleString(), type: 'image', dataUrl: cv.toDataURL('image/png') })) toast('Drawing saved to your Library.'); };
     }
     m.classList.remove('hidden');
   }
@@ -976,8 +1027,12 @@ function openPage(name){ if(name==='home'){panel.classList.add('hidden');documen
   panel.scrollTop=0;
 }
 document.querySelectorAll('.side-menu [data-page]').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.page)));
+window.__muzOpenPage=openPage;
+/* If sign-in finished before this ran, return to the selected feature. */
+try{const _pending=sessionStorage.getItem('muz_pending_page');
+  if(_pending&&window.__muzSignedIn&&window.__muzSignedIn()){sessionStorage.removeItem('muz_pending_page');setTimeout(()=>openPage(_pending),0);}}catch{}
 function head(t,s){return `<div class="page-head"><button class="pbtn" onclick="document.querySelector('[data-page=home]').click()">← Chat</button><div><h2>${t}</h2><p>${s||''}</p></div></div>`;}
-window.addToLibrary=function(item){const lib=store.get('muz_library',[]);lib.unshift({id:uid(),date:Date.now(),folder:'',fav:false,...item});store.set('muz_library',lib.slice(0,200));};
+window.addToLibrary=function(item,featurePage){if(!requireSignIn(featurePage||'library'))return false;const lib=store.get('muz_library',[]);lib.unshift({id:uid(),date:Date.now(),folder:'',fav:false,...item});store.set('muz_library',lib.slice(0,200));return true;};
 
 /* chat toolbar */
 if($('tempChatBtn'))$('tempChatBtn').onclick=()=>{window.__tempNext=true;activeId=null;renderMessages();renderHistory();$('modeNote').textContent='Temporary Chat is on — this chat will not be saved.';els.input.focus();};
@@ -1044,11 +1099,11 @@ function pageLibrary(){
       const b=document.createElement('button');b.className='pbtn small';b.textContent='Restore';b.onclick=()=>{c.archived=false;saveChats();renderHistory();render();};d.appendChild(b);$('archList').appendChild(d);});
   };
   $('libSearch').oninput=render;$('libFilter').onchange=render;$('libSort').onchange=render;
-  $('libUpload').onchange=e=>{const f=e.target.files[0];if(!f)return;const type=f.type.startsWith('image/')?'image':f.type.includes('pdf')?'pdf':f.type.startsWith('audio/')?'audio':f.type.startsWith('video/')?'video':'document';
+  $('libUpload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!requireSignIn('library'))return;const type=f.type.startsWith('image/')?'image':f.type.includes('pdf')?'pdf':f.type.startsWith('audio/')?'audio':f.type.startsWith('video/')?'video':'document';
     if(f.size>2500000){toast('This file is too large (over the 2.5 MB local storage limit).');return;}
     const r=new FileReader();r.onload=()=>{window.addToLibrary({name:f.name,type,dataUrl:String(r.result)});render();};r.readAsDataURL(f);};
-  $('libFolder').onclick=async()=>{const n=await askPrompt('Folder name:');if(!n)return;const fo=store.get('muz_folders',[]);if(!fo.includes(n))fo.push(n);store.set('muz_folders',fo);render();};
-  $('libPrompt').onclick=async()=>{const p=await askPrompt('Enter your prompt:');if(p){window.addToLibrary({name:p.slice(0,50),type:'prompt',content:p});render();}};
+  $('libFolder').onclick=async()=>{if(!requireSignIn('library'))return;const n=await askPrompt('Folder name:');if(!n)return;const fo=store.get('muz_folders',[]);if(!fo.includes(n))fo.push(n);store.set('muz_folders',fo);render();};
+  $('libPrompt').onclick=async()=>{if(!requireSignIn('library'))return;const p=await askPrompt('Enter your prompt:');if(p){window.addToLibrary({name:p.slice(0,50),type:'prompt',content:p});render();}};
   render();
 }
 
@@ -1078,12 +1133,12 @@ function pageCustomize(){
       const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn small';b.textContent=t;b.onclick=fn;d.appendChild(b);};
       mk('Use',()=>{localStorage.setItem('muz_active_assistant',a.id);toast(a.name+' is now active. Chat replies will use this style.');render();});
       mk('Edit',()=>{$('asId').value=a.id;$('asName').value=a.name;$('asDesc').value=a.description||'';$('asIns').value=a.instructions||'';$('asStyle').value=a.style||'Friendly';$('asLang').value=a.language||'Auto (match question language)';});
-      mk('Duplicate',()=>{const l2=store.get('muz_assistants',[]);l2.push({...a,id:uid(),name:a.name+' Copy'});store.set('muz_assistants',l2);render();});
+      mk('Duplicate',()=>{if(!requireSignIn('customize'))return;const l2=store.get('muz_assistants',[]);l2.push({...a,id:uid(),name:a.name+' Copy'});store.set('muz_assistants',l2);render();});
       mk('Share',async()=>{const t=`MUZAMMIL AI Assistant: ${a.name}\n${a.description||''}\nInstructions: ${a.instructions||''}`;if(navigator.share)await navigator.share({title:a.name,text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);toast('Copied.');}});
       mk('🗑',async()=>{if(await askConfirm('Delete this assistant?')){store.set('muz_assistants',store.get('muz_assistants',[]).filter(x=>x.id!==a.id));render();}});
       $('asList').appendChild(d);});
   };
-  $('asSave').onclick=()=>{const name=$('asName').value.trim();if(!name){toast('Please enter an assistant name.');return;}
+  $('asSave').onclick=()=>{if(!requireSignIn('customize'))return;const name=$('asName').value.trim();if(!name){toast('Please enter an assistant name.');return;}
     const l=store.get('muz_assistants',[]);const id=$('asId').value||uid();
     const a={id,name,description:$('asDesc').value,instructions:$('asIns').value+(knowledge?'\nKnowledge: '+knowledge:''),style:$('asStyle').value,language:$('asLang').value,visibility:$('asVis').value,web:$('asWeb').checked,img:$('asImg').checked,code:$('asCode').checked};
     const ix=l.findIndex(x=>x.id===id);if(ix>=0)l[ix]=a;else l.push(a);
@@ -1117,7 +1172,7 @@ function pageProjects(){
       $('prList').appendChild(d);});
   };
   $('prSearch').oninput=render;
-  $('prSave').onclick=()=>{const name=$('prName').value.trim();if(!name){toast('Please enter a project name.');return;}
+  $('prSave').onclick=()=>{if(!requireSignIn('projects'))return;const name=$('prName').value.trim();if(!name){toast('Please enter a project name.');return;}
     const l=store.get('muz_projects',[]);const id=$('prId').value||uid();
     const p={id,name,description:$('prDesc').value,instructions:$('prIns').value,chats:(l.find(x=>x.id===id)||{}).chats||[]};
     const ix=l.findIndex(x=>x.id===id);if(ix>=0)l[ix]={...l[ix],...p};else l.push(p);
@@ -1233,7 +1288,7 @@ function pageExplore(){
         els.input.value='Hello! Please introduce yourself and tell me how you can help me.';sendMessage();};
       const row=document.createElement('div');row.className='row';
       const sv=document.createElement('button');sv.className='pbtn small';sv.textContent='💾 Save';
-      sv.onclick=()=>{const l=store.get('muz_assistants',[]);if(!l.find(x=>x.name===c[0])){l.push({id:uid(),name:c[0],description:c[2],instructions:c[3],style:'Professional',language:'Auto (match question language)'});store.set('muz_assistants',l);}toast(c[0]+' saved to Customize.');};
+      sv.onclick=()=>{if(!requireSignIn('customize'))return;const l=store.get('muz_assistants',[]);if(!l.find(x=>x.name===c[0])){l.push({id:uid(),name:c[0],description:c[2],instructions:c[3],style:'Professional',language:'Auto (match question language)'});store.set('muz_assistants',l);}toast(c[0]+' saved to Customize.');};
       const sh=document.createElement('button');sh.className='pbtn small';sh.textContent='↗ Share';
       sh.onclick=async()=>{const t='MUZAMMIL AI Assistant: '+c[0]+' — '+c[2]+'\n'+location.href;if(navigator.share)await navigator.share({title:c[0],text:t}).catch(()=>{});else{await navigator.clipboard.writeText(t);toast('Copied.');}};
       row.append(sv,sh);d.append(b,row);$('exGrid').appendChild(d);});
@@ -1288,7 +1343,7 @@ function pageDocuments(){
     else download(title+'.'+b.dataset.dl,new Blob([body],{type:'text/plain;charset=utf-8'}));
   });
   $('docPdf').onclick=()=>{const w=window.open('','_blank');w.document.write('<h1>'+esc($('docTitle').value)+'</h1><pre style="white-space:pre-wrap;font-family:sans-serif">'+esc($('docBody').value)+'</pre>');w.document.close();w.print();};
-  $('docSave').onclick=()=>{window.addToLibrary({name:$('docTitle').value.trim()||'Document',type:'document',content:$('docBody').value});toast('Saved to your Library.');};
+  $('docSave').onclick=()=>{if(window.addToLibrary({name:$('docTitle').value.trim()||'Document',type:'document',content:$('docBody').value},'documents'))toast('Saved to your Library.');};
 }
 
 
@@ -1297,7 +1352,9 @@ function pageAccount(){
   const user=cloud?cloud.user:null;
   const state=cloud?cloud.state:'unavailable';
   const escEmail=user?esc(user.email||''):'';
-  const name=user&&user.user_metadata?esc(user.user_metadata.full_name||user.user_metadata.name||''):'';
+  const meta=(user&&user.user_metadata)||{};
+  const name=user?esc(meta.full_name||meta.name||''):''; 
+  const avatarUrl=user?esc(meta.avatar_url||meta.picture||''):'';
   let status='';
   if(state==='loading')status='Checking sign-in status...';
   else if(state==='redirecting')status='Opening Google sign-in...';
@@ -1310,6 +1367,7 @@ function pageAccount(){
   <div class="pcard"><h3 class="ph3">Account & Cloud Sync</h3>
   <p class="note" id="accStatus">${status}</p>
   ${user?`
+  <div class="account-profile">${avatarUrl?'<img id="accAvatar" class="account-avatar" src="'+avatarUrl+'" alt="" referrerpolicy="no-referrer">':''}<div>${name?'<strong>'+name+'</strong><br>':''}${escEmail?'<span class="note">'+escEmail+'</span>':''}</div></div>
   <p class="note">Signed in${name?' as <strong>'+name+'</strong>':''}${escEmail?' ('+escEmail+')':''}.<br>
   Your chats sync automatically to your account. Sign in with the same Google account on another phone or computer to see them there. Only you can access your chats.</p>
   <div class="row wrap">
@@ -1327,6 +1385,7 @@ function pageAccount(){
   <div class="pcard"><h3 class="ph3">Delete my account and data</h3>
   <p class="note">${user?'This permanently deletes your synced chats from the cloud, signs you out, and deletes all MUZAMMIL AI data in this browser. Your Google account itself is not deleted.':'This deletes all MUZAMMIL AI data stored in this browser (chats, memories, library, projects, settings).'}</p>
   <button class="pbtn" id="accDelete">🗑 Delete my account and data</button></div>`;
+  if($('accAvatar'))$('accAvatar').onerror=e=>{e.target.remove();};
   if($('accGoogle'))$('accGoogle').onclick=()=>cloud&&cloud.signIn();
   if($('accSync'))$('accSync').onclick=()=>cloud&&cloud.syncNow();
   if($('accLogout'))$('accLogout').onclick=async()=>{if(cloud)await cloud.signOut();pageAccount();};
@@ -1483,7 +1542,7 @@ pageLibrary=function(){_pageLibrary();
       row.dataset.size=String((item.dataUrl||item.content||item.url||'').length);
       const chk=document.createElement('input');chk.type='checkbox';chk.className='lib-check';chk.dataset.id=item.id;
       row.insertBefore(chk,row.firstChild);
-      p3btn(row,'⧉ Copy',()=>{const l=store.get('muz_library',[]);l.unshift({...item,id:uid(),name:item.name+' Copy',date:Date.now()});store.set('muz_library',l);pageLibrary();});
+      p3btn(row,'⧉ Copy',()=>{if(!requireSignIn('library'))return;const l=store.get('muz_library',[]);l.unshift({...item,id:uid(),name:item.name+' Copy',date:Date.now()});store.set('muz_library',l);pageLibrary();});
       p3btn(row,'💬 Chat',()=>{openPage('home');
         if(item.type==='image'&&(item.dataUrl||item.url)){useImageInChat(item.url||item.dataUrl,item.name);}
         else{els.input.value='Work on this file:\n\n'+String(item.content||item.name).slice(0,3000);autoGrow();els.input.focus();}});
@@ -1497,7 +1556,7 @@ const _pageCustomize=pageCustomize;
 pageCustomize=function(){_pageCustomize();
   const bar=p3card(`<h3 class="ph3">Import</h3><div class="row wrap">
     <label class="pbtn">⬆ Import<input type="file" id="asImport" accept=".json" hidden></label></div>`);
-  $('asImport').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const arr=JSON.parse(t);
+  $('asImport').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!requireSignIn('customize'))return;f.text().then(t=>{try{const arr=JSON.parse(t);
     if(!Array.isArray(arr))throw 0;const l=store.get('muz_assistants',[]);
     arr.forEach(a=>{if(a&&a.name)l.push({...a,id:uid()});});store.set('muz_assistants',l);toast('Assistants imported.');pageCustomize();}
     catch{toast('This is not a valid assistants file.');}});};
@@ -1527,12 +1586,12 @@ pageProjects=function(){_pageProjects();
       const stats=document.createElement('small');stats.className='note';
       stats.textContent=' 📊 '+(p.chats||[]).length+' chats · '+lib.length+' files';
       row.querySelector('.grow')?.appendChild(stats);
-      p3btn(row,'⧉ Duplicate',()=>{const l=store.get('muz_projects',[]);l.push({...p,id:uid(),name:p.name+' Copy',chats:[]});store.set('muz_projects',l);pageProjects();});
+      p3btn(row,'⧉ Duplicate',()=>{if(!requireSignIn('projects'))return;const l=store.get('muz_projects',[]);l.push({...p,id:uid(),name:p.name+' Copy',chats:[]});store.set('muz_projects',l);pageProjects();});
       const lab=document.createElement('label');lab.className='pbtn small';lab.textContent='⬆ File';
       const inp=document.createElement('input');inp.type='file';inp.hidden=true;lab.appendChild(inp);row.appendChild(lab);
-      inp.onchange=()=>{const f=inp.files[0];if(!f)return;
+      inp.onchange=()=>{const f=inp.files[0];inp.value='';if(!f)return;if(!requireSignIn('projects'))return;
         if(f.size>2500000){toast('This file is too large (2.5 MB limit).');return;}
-        const r=new FileReader();r.onload=()=>{window.addToLibrary({name:f.name,type:f.type.startsWith('image/')?'image':'document',dataUrl:String(r.result),projectId:p.id});
+        const r=new FileReader();r.onload=()=>{if(window.addToLibrary({name:f.name,type:f.type.startsWith('image/')?'image':'document',dataUrl:String(r.result),projectId:p.id},'projects'))
           toast('File project "'+p.name+'" ke saath Saved to your Library.');pageProjects();};r.readAsDataURL(f);};
     });};
   new MutationObserver(decorate).observe($('prList'),{childList:true});decorate();
@@ -1563,7 +1622,7 @@ pageRemote=function(){_pageRemote();
     panel.querySelectorAll('#agList .prow').forEach((row,idx)=>{
       if(row.dataset.p3)return;row.dataset.p3='1';
       const t=tasks[idx];if(!t||!t.result)return;
-      p3btn(row,'📚 Library',()=>{window.addToLibrary({name:'Agent: '+t.title.slice(0,40),type:'document',content:t.result});toast('Result Saved to your Library.');});
+      p3btn(row,'📚 Library',()=>{if(window.addToLibrary({name:'Agent: '+t.title.slice(0,40),type:'document',content:t.result},'library'))toast('Result Saved to your Library.');});
       p3btn(row,'📄 Document',()=>{localStorage.setItem('muz_doc_draft',JSON.stringify({title:t.title,body:t.result}));openPage('documents');});
     });};
   new MutationObserver(decorate).observe($('agList'),{childList:true});decorate();
@@ -1717,7 +1776,7 @@ pageImages=function(){
     b.onclick=async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(item.url)).blob());}catch{window.open(item.url,'_blank');}};
     box.appendChild(b);
     const s=document.createElement('button');s.className='pbtn big';s.textContent='💾 Save to Library';
-    s.onclick=()=>{window.addToLibrary({name:(item.prompt||'image').slice(0,40),type:'image',url:item.url,dataUrl:item.url.startsWith('data:')?item.url:undefined});toast('Saved to your Library.');};
+    s.onclick=()=>{if(window.addToLibrary({name:(item.prompt||'image').slice(0,40),type:'image',url:item.url,dataUrl:item.url.startsWith('data:')?item.url:undefined},'images'))toast('Saved to your Library.');};
     box.appendChild(s);
   }
   function renderList(){
@@ -1744,6 +1803,7 @@ pageImages=function(){
   };
 
   async function run(prompt,reference){
+    if(!requireSignIn('images'))return;
     if(busy)return;
     if(imgDailyRemaining()<1){$i('imStatus').textContent='❌ '+imgLimitMsg(false);toast(imgLimitMsg(false));dailyNote();return;}
     busy=true;
@@ -1768,11 +1828,13 @@ pageImages=function(){
   }
 
   $i('imGen').onclick=()=>{
+    if(!requireSignIn('images'))return;
     const p=$i('imPrompt').value.trim();
     if(!p){toast('Please write what image you want first.');$i('imPrompt').focus();return;}
     run(p+', '+selStyle+' style, '+selSize+' aspect ratio','');
   };
   $i('imEdit').onclick=()=>{
+    if(!requireSignIn('images'))return;
     if(!myPhoto){toast('Please upload your photo first.');return;}
     const p=$i('imPrompt').value.trim()||'Change the background to a beautiful place, keep the same person and face';
     run(p,myPhoto);

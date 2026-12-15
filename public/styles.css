@@ -570,3 +570,12 @@ body.light #voiceBtn{background:#1d1a14!important;color:#faf8f4!important}
 body.light .msg-actions button{background:transparent!important;color:#6f6a5e!important;border-color:#ddd4c0!important}
 body.light .img-actions button{background:#f3f0e9!important;color:#1d1a14!important;border-color:#ddd4c0!important}
 body.light .search-box input{background:#fff!important;border-color:#ddd4c0!important;color:#1d1a14!important}
+
+/* Guest sign-in popup + Google account profile */
+.signin-box{text-align:center}
+.signin-urdu{font-size:17px;line-height:1.9;margin:0 0 10px}
+.signin-english{margin:0 0 18px;opacity:.85}
+.signin-btns{display:flex;flex-direction:column;gap:10px}
+.signin-btns .pbtn{width:100%;min-height:48px;font-size:16px}
+.account-profile{display:flex;align-items:center;gap:14px;margin:10px 0}
+.account-avatar{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #c9a45c}
