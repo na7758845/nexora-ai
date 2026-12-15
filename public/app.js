@@ -365,8 +365,21 @@ $('themeBtn').addEventListener('click', () => {
 
 // ---------- sidebar (mobile) ----------
 function closeSidebar() { els.sidebar.classList.remove('open'); els.overlay.classList.remove('show'); }
-$('menuBtn').addEventListener('click', () => { els.sidebar.classList.add('open'); els.overlay.classList.add('show'); });
+function openSidebar() { els.sidebar.classList.add('open'); els.overlay.classList.add('show'); }
+$('menuBtn').addEventListener('click', openSidebar);
 els.overlay.addEventListener('click', closeSidebar);
+const _hb=$('historyBtn'); if(_hb)_hb.addEventListener('click',()=>{ const l=$('historyLabel'); if(l)l.scrollIntoView({behavior:'smooth',block:'start'}); els.history.classList.add('history-flash'); setTimeout(()=>els.history.classList.remove('history-flash'),1200); });
+// Mobile swipe: right from left edge opens menu, left swipe closes it.
+(function(){ let sx=0,sy=0,st=0,tracking=false;
+  document.addEventListener('touchstart',(e)=>{ if(e.touches.length!==1){tracking=false;return;} const t=e.touches[0]; const open=els.sidebar.classList.contains('open');
+    if(!open && t.clientX>28){tracking=false;return;}
+    if(e.target.closest && e.target.closest('textarea,input,select,canvas,.modal')){tracking=false;return;}
+    sx=t.clientX; sy=t.clientY; st=Date.now(); tracking=true; },{passive:true});
+  document.addEventListener('touchend',(e)=>{ if(!tracking)return; tracking=false; const t=e.changedTouches[0]; const dx=t.clientX-sx, dy=Math.abs(t.clientY-sy);
+    if(Date.now()-st>700||dy>60)return;
+    if(!els.sidebar.classList.contains('open') && dx>60) openSidebar();
+    else if(els.sidebar.classList.contains('open') && dx<-60) closeSidebar(); },{passive:true});
+})();
 
 // ---------- rendering ----------
 function escapeHtml(s) {

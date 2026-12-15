@@ -579,3 +579,5 @@ body.light .search-box input{background:#fff!important;border-color:#ddd4c0!impo
 .signin-btns .pbtn{width:100%;min-height:48px;font-size:16px}
 .account-profile{display:flex;align-items:center;gap:14px;margin:10px 0}
 .account-avatar{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #c9a45c}
+
+.sidebar{overflow-y:auto}.history{min-height:120px}.history-label{font-size:13px;color:var(--text,#ececec)}.history-flash{outline:2px solid #c9a45c;border-radius:12px}

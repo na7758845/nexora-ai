@@ -14,7 +14,7 @@
 <meta name="description" content="MUZAMMIL AI — a fast, professional AI chat website. Ask anything in Urdu, Roman Urdu or English.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css?v=56">
+<link rel="stylesheet" href="styles.css?v=57">
 </head>
 <body>
 <div class="app">
@@ -34,6 +34,7 @@
 
     <nav class="side-menu">
       <button type="button" data-page="home">&#127968; Home / Chat</button>
+      <button type="button" id="historyBtn">&#128339; History</button>
       <button type="button" data-page="images">&#128444; Images Studio</button>
       <button type="button" data-page="library">&#128218; Library</button>
       <button type="button" data-page="customize">&#129302; Customize AI</button>
@@ -49,7 +50,7 @@
       <input id="searchInput" type="search" placeholder="Search chats..." aria-label="Search chats">
     </div>
 
-    <div class="history-label">Chat History</div>
+    <div class="history-label" id="historyLabel">&#128339; History — purani chats</div>
     <nav class="history" id="history"></nav>
 
     <div class="sidebar-footer">
@@ -158,7 +159,7 @@
       <button id="callClose" type="button" aria-label="End call">&#10005;</button>
     </div>
   </div>
-<script src="vendor/supabase.js?v=56"></script>
-<script src="app.js?v=56"></script>
+<script src="vendor/supabase.js?v=57"></script>
+<script src="app.js?v=57"></script>
 </body>
 </html>
