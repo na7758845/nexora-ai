@@ -536,6 +536,7 @@ function renderHistory() {
     btn.append(title, menu, del);
     btn.addEventListener('click', () => {
       activeId = chat.id;
+      if (window.__muzOpenPage) window.__muzOpenPage('home');
       renderHistory(); renderMessages(); closeSidebar();
     });
     els.history.appendChild(btn);
@@ -546,9 +547,16 @@ els.search.addEventListener('input', renderHistory);
 // ---------- chat actions ----------
 function newChat() {
   activeId = null;
+  attachedImage = ''; attachedPdf = '';
+  if (els.preview) { els.preview.innerHTML = ''; els.preview.classList.add('hidden'); }
+  els.input.value = '';
+  els.input.placeholder = 'Message MUZAMMIL AI';
+  els.input.dispatchEvent(new Event('input', { bubbles: true }));
+  if (window.__muzOpenPage) window.__muzOpenPage('home');
   renderHistory(); renderMessages(); closeSidebar();
   els.input.focus();
 }
+window.__muzNewChat = newChat;
 $('newChatBtn').addEventListener('click', newChat);
 $('topNewBtn').addEventListener('click', newChat);
 
@@ -1052,17 +1060,60 @@ const panel=$('pagePanel');
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{toast('Storage is full. Delete something from your Library.')}}};
 const esc=escapeHtml;
 function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
-function openPage(name){ if(name==='home'){panel.classList.add('hidden');document.querySelector('.chat-wrap').classList.remove('hidden');document.querySelector('.composer-area').style.display='';document.querySelector('.chat-wrap').style.display='';closeSidebar();return;}
+const MUZ_PAGES=['home','images','library','customize','projects','remote','explore','voice','documents','settings','account','admin'];
+let currentPage='home';
+let navDepth=(history.state&&history.state.muzDepth)||0;
+function pageFromHash(){
+  if(location.hash==='#admin')return 'admin';
+  const m=location.hash.match(/^#\/([a-z]+)$/);
+  return m&&MUZ_PAGES.includes(m[1])?m[1]:null;
+}
+function renderPage(name){
+  if(!MUZ_PAGES.includes(name))name='home';
+  currentPage=name;
+  document.querySelectorAll('.side-menu [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+  if(name==='home'){panel.classList.add('hidden');panel.innerHTML='';document.querySelector('.chat-wrap').classList.remove('hidden');document.querySelector('.composer-area').style.display='';document.querySelector('.chat-wrap').style.display='';closeSidebar();return;}
   panel.classList.remove('hidden');document.querySelector('.chat-wrap').style.display='none';document.querySelector('.composer-area').style.display='none';closeSidebar();
   ({images:pageImages,library:pageLibrary,customize:pageCustomize,projects:pageProjects,remote:pageRemote,explore:pageExplore,voice:pageVoice,documents:pageDocuments,settings:pageSettings,account:pageAccount,admin:pageAdmin}[name]||pageExplore)();
   panel.scrollTop=0;
 }
+function openPage(name,opts){
+  opts=opts||{};
+  if(!MUZ_PAGES.includes(name))name='home';
+  if(name===currentPage&&!opts.force){closeSidebar();return;}
+  if(opts.push!==false){
+    navDepth+=1;
+    const url=location.pathname+location.search+(name==='home'?'':'#/'+name);
+    try{history.pushState({muzPage:name,muzDepth:navDepth},'',url);}catch{}
+  }
+  renderPage(name);
+}
+window.__muzBack=function(){
+  if(navDepth>0){history.back();return;}
+  openPage('home');
+};
+window.addEventListener('popstate',e=>{
+  const st=e.state||{};
+  navDepth=st.muzDepth||0;
+  renderPage(st.muzPage||pageFromHash()||'home');
+});
+/* Initial entry: keep #admin / #/page deep links, otherwise mark home.
+   OAuth/share hashes are left untouched. */
+(function initNav(){
+  const fromHash=pageFromHash();
+  if(fromHash){
+    try{history.replaceState({muzPage:fromHash,muzDepth:navDepth},'',location.href);}catch{}
+    if(fromHash!=='home')setTimeout(()=>renderPage(fromHash),0);
+  }else if(!location.hash){
+    try{history.replaceState({muzPage:'home',muzDepth:navDepth},'',location.href);}catch{}
+  }
+})();
 document.querySelectorAll('.side-menu [data-page]').forEach(b=>b.addEventListener('click',()=>openPage(b.dataset.page)));
 window.__muzOpenPage=openPage;
 /* If sign-in finished before this ran, return to the selected feature. */
 try{const _pending=sessionStorage.getItem('muz_pending_page');
   if(_pending&&window.__muzSignedIn&&window.__muzSignedIn()){sessionStorage.removeItem('muz_pending_page');setTimeout(()=>openPage(_pending),0);}}catch{}
-function head(t,s){return `<div class="page-head"><button class="pbtn" onclick="document.querySelector('[data-page=home]').click()">← Chat</button><div><h2>${t}</h2><p>${s||''}</p></div></div>`;}
+function head(t,s){return `<div class="page-head"><button type="button" class="pbtn page-back-btn" aria-label="Back" onclick="window.__muzBack&&window.__muzBack()">← Back</button><div><h2>${t}</h2><p>${s||''}</p></div></div>`;}
 window.addToLibrary=function(item,featurePage){if(!requireSignIn(featurePage||'library'))return false;const lib=store.get('muz_library',[]);lib.unshift({id:uid(),date:Date.now(),folder:'',fav:false,...item});store.set('muz_library',lib.slice(0,200));return true;};
 
 /* chat toolbar */
@@ -1440,7 +1491,7 @@ function pageSettings(){
   panel.innerHTML=head('⚙️ Settings','Profile, theme, language, instructions, and data — all saved in this browser.')+`
   <div class="tabs" id="stTabs">
     <button data-tab="profile" class="active">👤 Profile</button><button data-tab="personal">🎨 Personalization</button>
-    <button data-tab="appearance">🌙 Appearance</button><button data-tab="data">🗄️ Data</button>
+    <button data-tab="appearance">🌙 Appearance</button><button data-tab="apps">📱 Apps</button><button data-tab="data">🗄️ Data</button>
     <button data-tab="security">🔒 Security</button><button data-tab="notif">🔔 Notifications</button>
   </div>
   <div class="pcard" id="stBody"></div>`;
@@ -1492,6 +1543,26 @@ function pageSettings(){
       $('stSystem').onclick=()=>setTheme('system');
       $('stAccent').oninput=e=>document.documentElement.style.setProperty('--accent',e.target.value);
       $('stSaveApp').onclick=()=>{save({accent:$('stAccent').value});toast('Appearance saved.');};
+    },
+    apps(){
+      const signed=!!(window.__muzCloud&&window.__muzCloud.user);
+      body.innerHTML=`<h3 class="ph3">Apps &amp; Connected Services</h3>
+        <div class="plist">
+          <div class="prow"><div class="grow"><strong>Google Account</strong>
+          <small>${signed?'Signed in — cloud chat sync is on.':'Not signed in — chat works as guest; sign in for cloud sync and premium features.'}</small></div>
+          <button class="pbtn small" id="appAccount" type="button">Account</button></div>
+          <div class="prow"><div class="grow"><strong>Images Studio</strong>
+          <small>Create and edit images (Google sign-in required).</small></div>
+          <button class="pbtn small" id="appImages" type="button">Open</button></div>
+          <div class="prow"><div class="grow"><strong>Voice Mode</strong>
+          <small>Talk to MUZAMMIL AI by voice in this browser.</small></div>
+          <button class="pbtn small" id="appVoice" type="button">Open</button></div>
+          <div class="prow"><div class="grow"><strong>Install App</strong>
+          <small>On Android Chrome: menu ⋮ → Add to Home screen / Install app. This option appears in Chrome, not inside other apps.</small></div></div>
+        </div>`;
+      $('appAccount').onclick=()=>openPage('account');
+      $('appImages').onclick=()=>openPage('images');
+      $('appVoice').onclick=()=>openPage('voice');
     },
     data(){
       body.innerHTML=`<h3 class="ph3">Data Controls</h3>
@@ -1749,12 +1820,12 @@ pageSettings=function(){_pageSettings();
     <button class="pbtn" id="stResetAssistants">Assistants Reset</button>
     <button class="pbtn" id="stResetProjects">Projects Reset</button></div>`);
   panel.insertBefore(bar,panel.children[2]||null);
-  $('stResetSettings').onclick=async()=>{if(await askConfirm('Reset settings only?')){localStorage.removeItem('muz_settings');toast('Settings reset.');pageSettings();}};
-  $('stResetAssistants').onclick=async()=>{if(await askConfirm('Delete all custom assistants?')){localStorage.removeItem('muz_assistants');localStorage.removeItem('muz_active_assistant');toast('Assistants reset.');}};
-  $('stResetProjects').onclick=async()=>{if(await askConfirm('Delete all projects? Your chats will be kept.')){localStorage.removeItem('muz_projects');toast('Projects reset.');}};
+  $('stResetSettings').onclick=async()=>{if(await askConfirm('Reset settings only? Chats, projects and assistants will NOT be deleted.')){localStorage.removeItem('muz_settings');toast('Settings reset.');pageSettings();}};
+  $('stResetAssistants').onclick=async()=>{if(await askConfirm('Reset assistants only? Delete all custom assistants? Chats and projects will NOT be deleted.')){localStorage.removeItem('muz_assistants');localStorage.removeItem('muz_active_assistant');toast('Assistants reset.');}};
+  $('stResetProjects').onclick=async()=>{if(await askConfirm('Reset projects only? Delete all projects? Your chats and assistants will NOT be deleted.')){localStorage.removeItem('muz_projects');toast('Projects reset.');}};
 };
 document.addEventListener('keydown',e=>{
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPage('home');activeId=null;renderMessages();renderHistory();els.input.focus();}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();newChat();}
   if((e.ctrlKey||e.metaKey)&&e.key==='/'){e.preventDefault();openPage('home');const s=$('searchInput');if(s)s.focus();}
 });
 
@@ -2059,10 +2130,10 @@ async function pageAdmin(){
   }catch(e){showLogin('Cannot reach the server hua: '+e.message);}
 }
 /* #admin hash se seedha admin page */
-function ensureAdminMenu(){if(document.getElementById('adminSideBtn'))return;const nav=document.querySelector('.side-menu');if(!nav)return;const b=document.createElement('button');b.type='button';b.id='adminSideBtn';b.textContent='🔐 Admin Dashboard';b.onclick=()=>{location.hash='admin';openPage('admin');};nav.appendChild(b);}
+function ensureAdminMenu(){if(document.getElementById('adminSideBtn'))return;const nav=document.querySelector('.side-menu');if(!nav)return;const b=document.createElement('button');b.type='button';b.id='adminSideBtn';b.textContent='🔐 Admin Dashboard';b.onclick=()=>openPage('admin');nav.appendChild(b);}
 function removeAdminMenu(){const b=document.getElementById('adminSideBtn');if(b)b.remove();}
 async function verifyAdminMenu(){const token=sessionStorage.getItem('muz_admin_token');if(!token){removeAdminMenu();return;}try{const r=await fetch('/api/admin',{headers:{Authorization:'Bearer '+token}});if(r.ok)ensureAdminMenu();else{sessionStorage.removeItem('muz_admin_token');removeAdminMenu();}}catch{removeAdminMenu();}}
-function checkAdminHash(){if(location.hash==='#admin'){openPage('admin');}}
+function checkAdminHash(){if(location.hash==='#admin'&&currentPage!=='admin'){try{history.replaceState({muzPage:'admin',muzDepth:navDepth},'',location.href);}catch{}renderPage('admin');}}
 window.addEventListener('hashchange',checkAdminHash);
 setTimeout(checkAdminHash,50);verifyAdminMenu();
 

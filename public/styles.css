@@ -581,3 +581,9 @@ body.light .search-box input{background:#fff!important;border-color:#ddd4c0!impo
 .account-avatar{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #c9a45c}
 
 .sidebar{overflow-y:auto}.history{min-height:120px}.history-label{font-size:13px;color:var(--text,#ececec)}.history-flash{outline:2px solid #c9a45c;border-radius:12px}
+
+/* v63 navigation */
+.page-back-btn{min-height:44px;padding:10px 18px;font-size:15px;font-weight:700;flex:0 0 auto}
+.overlay{pointer-events:none}
+.overlay.show{pointer-events:auto}
+.side-menu button.active{outline:1px solid #c9a45c}
