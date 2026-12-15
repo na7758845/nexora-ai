@@ -1092,6 +1092,10 @@ window.__muzBack=function(){
   if(navDepth>0){history.back();return;}
   openPage('home');
 };
+panel.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('[data-muz-back]');
+  if(b){e.preventDefault();window.__muzBack();}
+});
 window.addEventListener('popstate',e=>{
   const st=e.state||{};
   navDepth=st.muzDepth||0;
@@ -1113,7 +1117,7 @@ window.__muzOpenPage=openPage;
 /* If sign-in finished before this ran, return to the selected feature. */
 try{const _pending=sessionStorage.getItem('muz_pending_page');
   if(_pending&&window.__muzSignedIn&&window.__muzSignedIn()){sessionStorage.removeItem('muz_pending_page');setTimeout(()=>openPage(_pending),0);}}catch{}
-function head(t,s){return `<div class="page-head"><button type="button" class="pbtn page-back-btn" aria-label="Back" onclick="window.__muzBack&&window.__muzBack()">← Back</button><div><h2>${t}</h2><p>${s||''}</p></div></div>`;}
+function head(t,s){return `<div class="page-head"><button type="button" class="pbtn page-back-btn" aria-label="Back" data-muz-back="1">← Back</button><div><h2>${t}</h2><p>${s||''}</p></div></div>`;}
 window.addToLibrary=function(item,featurePage){if(!requireSignIn(featurePage||'library'))return false;const lib=store.get('muz_library',[]);lib.unshift({id:uid(),date:Date.now(),folder:'',fav:false,...item});store.set('muz_library',lib.slice(0,200));return true;};
 
 /* chat toolbar */

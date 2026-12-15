@@ -587,3 +587,6 @@ body.light .search-box input{background:#fff!important;border-color:#ddd4c0!impo
 .overlay{pointer-events:none}
 .overlay.show{pointer-events:auto}
 .side-menu button.active{outline:1px solid #c9a45c}
+
+.page-back-btn{position:relative;z-index:5;pointer-events:auto;touch-action:manipulation;cursor:pointer}
+.page-panel{position:relative;z-index:1}

@@ -1,7 +1,7 @@
 'use strict';
 /* MUZAMMIL AI service worker: offline app shell. API calls are never cached. */
-const CACHE = 'muzammil-ai-v63';
-const SHELL = ['/', '/index.html', '/styles.css?v=63', '/app.js?v=63', '/manifest.webmanifest', '/favicon.svg', '/privacy.html', '/terms.html'];
+const CACHE = 'muzammil-ai-v64';
+const SHELL = ['/', '/index.html', '/styles.css?v=64', '/app.js?v=64', '/manifest.webmanifest', '/favicon.svg', '/privacy.html', '/terms.html'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()).catch(() => self.skipWaiting()));
 });
