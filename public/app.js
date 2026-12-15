@@ -34,10 +34,231 @@ function loadChats() {
     return Array.isArray(raw) ? raw.filter((c) => c && c.id && Array.isArray(c.messages)) : [];
   } catch { return []; }
 }
-function saveChats() {
+function persistChatsLocal() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(chats.filter(c=>!c.temp).slice(0, 100))); } catch { /* storage full */ }
 }
+function saveChats() {
+  if (window.__muzCloudSave) window.__muzCloudSave();
+  persistChatsLocal();
+}
 function activeChat() { return chats.find((c) => c.id === activeId) || null; }
+
+/* ---------- Google login + cloud chat sync (Supabase) ----------
+   Guest mode stays fully working: without sign-in everything is local only.
+   The publishable key below is public by design; row-level security in the
+   database limits every signed-in user to their own chats. */
+(function cloudSync(){
+  const SUPABASE_URL = 'https://mxrgnbejqsapeifurbbz.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_7Q9nY3kBRpasn8fgPyxLtw_BiS4KyvB';
+  const TOMB_KEY = 'muz_cloud_deleted';
+  let sb = null, user = null, state = 'loading', lastSync = 0, lastError = '';
+  let syncPromise = null, syncedFor = null, flushTimer = null;
+  const baseline = new Map(); /* chat id -> hash at last load/sync */
+  const dirty = new Set();    /* chat ids waiting to be uploaded */
+
+  function chatHash(c){
+    const s = JSON.stringify([c.title || '', c.messages || []]);
+    let h1 = 5381, h2 = 2166136261;
+    for (let i = 0; i < s.length; i++){
+      const code = s.charCodeAt(i);
+      h1 = ((h1 << 5) + h1 + code) >>> 0;
+      h2 = Math.imul(h2 ^ code, 16777619) >>> 0;
+    }
+    return s.length + ':' + h1.toString(36) + ':' + h2.toString(36);
+  }
+  function resetBaseline(){ baseline.clear(); chats.forEach(c => { if (!c.temp) baseline.set(c.id, chatHash(c)); }); }
+  function tombstones(){ try { return JSON.parse(localStorage.getItem(TOMB_KEY) || '{}') || {}; } catch { return {}; } }
+  function saveTombstones(t){ try { localStorage.setItem(TOMB_KEY, JSON.stringify(t)); } catch {} }
+  function notify(){
+    if (window.__muzAccountRefresh && document.getElementById('accStatus')) window.__muzAccountRefresh();
+  }
+  function setState(s, err){ state = s; if (err !== undefined) lastError = err; notify(); }
+
+  /* Called by saveChats(): stamp changed chats, remember deletions. */
+  window.__muzCloudSave = function(){
+    const seen = new Set();
+    for (const c of chats){
+      if (c.temp) continue;
+      seen.add(c.id);
+      const h = chatHash(c);
+      if (baseline.get(c.id) !== h){
+        baseline.set(c.id, h);
+        c.updatedAt = Date.now();
+        if (c.messages && c.messages.length) dirty.add(c.id);
+      }
+    }
+    const t = tombstones(); let tChanged = false;
+    for (const id of [...baseline.keys()]){
+      if (!seen.has(id)){ baseline.delete(id); dirty.delete(id); t[id] = Date.now(); tChanged = true; }
+    }
+    if (tChanged) saveTombstones(t);
+    if (user && (dirty.size || tChanged)) scheduleFlush();
+  };
+  resetBaseline();
+
+  function cloudRow(c){
+    let messages = c.messages || [];
+    let row = { id: c.id, user_id: user.id, title: (c.title || 'New Chat').slice(0, 200),
+      messages, updated_at: new Date(c.updatedAt || c.createdAt || Date.now()).toISOString() };
+    if (JSON.stringify(row).length > 1000000){
+      /* Very large chats (usually inline images): sync the text, skip image data. */
+      row = { ...row, messages: messages.map(m => { const copy = { ...m }; delete copy.image; return copy; }) };
+    }
+    return row;
+  }
+  async function upsertChats(list){
+    const rows = list.filter(c => !c.temp && c.messages && c.messages.length).map(cloudRow);
+    for (let i = 0; i < rows.length; i += 20){
+      const { error } = await sb.from('chats').upsert(rows.slice(i, i + 20), { onConflict: 'id' });
+      if (error) throw error;
+    }
+  }
+  async function deleteRows(ids){
+    for (let i = 0; i < ids.length; i += 50){
+      const { error } = await sb.from('chats').delete().in('id', ids.slice(i, i + 50));
+      if (error) throw error;
+    }
+  }
+  function scheduleFlush(){
+    clearTimeout(flushTimer);
+    flushTimer = setTimeout(() => { flush().catch(() => {}); }, 1200);
+  }
+  async function flush(){
+    if (!sb || !user) return;
+    const t = tombstones(); const delIds = Object.keys(t);
+    const upIds = [...dirty];
+    if (!delIds.length && !upIds.length) return;
+    setState('syncing', '');
+    try {
+      if (delIds.length){ await deleteRows(delIds); const t2 = tombstones(); delIds.forEach(id => delete t2[id]); saveTombstones(t2); }
+      if (upIds.length){
+        await upsertChats(chats.filter(c => upIds.includes(c.id)));
+        upIds.forEach(id => dirty.delete(id));
+      }
+      lastSync = Date.now(); setState('synced', '');
+    } catch (e){
+      setState('error', 'Cloud sync failed. Your chats are safe in this browser and will retry. (' + (e.message || e) + ')');
+      throw e;
+    }
+  }
+
+  async function syncNow(){
+    if (!sb || !user) return;
+    if (syncPromise) return syncPromise;
+    syncPromise = (async () => {
+      setState('syncing', '');
+      try {
+        const { data, error } = await sb.from('chats')
+          .select('id,title,messages,updated_at')
+          .order('updated_at', { ascending: false }).limit(100);
+        if (error) throw error;
+        const t = tombstones();
+        const deadIds = (data || []).filter(r => t[r.id]).map(r => r.id);
+        if (deadIds.length){
+          await deleteRows(deadIds);
+          const t2 = tombstones(); deadIds.forEach(id => delete t2[id]); saveTombstones(t2);
+        }
+        const localById = new Map(chats.filter(c => !c.temp).map(c => [c.id, c]));
+        const merged = new Map();
+        const toPush = [];
+        for (const row of (data || [])){
+          if (t[row.id]) continue;
+          const cloudMs = Date.parse(row.updated_at) || 0;
+          const local = localById.get(row.id);
+          const cloudChat = { ...(local || {}), id: row.id, title: row.title || 'New Chat',
+            messages: Array.isArray(row.messages) ? row.messages : [],
+            createdAt: (local && local.createdAt) || cloudMs, updatedAt: cloudMs };
+          delete cloudChat.temp;
+          if (!local){
+            if (cloudChat.messages.length) merged.set(row.id, cloudChat);
+          } else if (cloudMs >= (local.updatedAt || local.createdAt || 0)){
+            merged.set(row.id, cloudChat); /* cloud is newer (or equal): cloud wins */
+          } else {
+            merged.set(row.id, local); toPush.push(local); /* local is newer */
+          }
+          localById.delete(row.id);
+        }
+        for (const local of localById.values()){
+          merged.set(local.id, local);
+          if (local.messages && local.messages.length) toPush.push(local);
+        }
+        chats = [...merged.values()]
+          .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
+          .slice(0, 100);
+        if (activeId && !chats.some(c => c.id === activeId)) activeId = null;
+        persistChatsLocal();
+        resetBaseline();
+        dirty.clear();
+        renderHistory(); renderMessages();
+        if (toPush.length) await upsertChats(toPush);
+        lastSync = Date.now(); setState('synced', '');
+      } catch (e){
+        setState('error', 'Cloud sync failed. Your chats are safe in this browser. Please try Sync Now again. (' + (e.message || e) + ')');
+        throw e;
+      } finally { syncPromise = null; }
+    })();
+    return syncPromise;
+  }
+
+  window.__muzCloud = {
+    get user(){ return user; },
+    get state(){ return state; },
+    get lastSync(){ return lastSync; },
+    get lastError(){ return lastError; },
+    get available(){ return !!sb; },
+    async signIn(){
+      if (!sb){ toast('Google sign-in could not load. Please check your internet and reload.'); return; }
+      setState('redirecting', '');
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: location.origin + location.pathname },
+      });
+      if (error){ setState('error', 'Google sign-in failed: ' + error.message); toast('Google sign-in failed. Please try again.'); }
+    },
+    async signOut(){
+      if (!sb) return;
+      try { await flush(); } catch { /* unsynced chats stay in this browser */ }
+      const { error } = await sb.auth.signOut();
+      if (error){ toast('Sign out failed: ' + error.message); return; }
+      user = null; syncedFor = null; setState('guest', '');
+      toast('You have been signed out. Your chats remain in this browser.');
+    },
+    syncNow(){ return syncNow().catch(() => {}); },
+    async deleteCloudChats(){
+      if (!sb || !user) return;
+      const { error } = await sb.from('chats').delete().eq('user_id', user.id);
+      if (error) throw error;
+      dirty.clear(); saveTombstones({});
+      await sb.auth.signOut();
+      user = null; syncedFor = null; setState('guest', '');
+    },
+  };
+
+  try {
+    if (window.supabase && window.supabase.createClient){
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
+      });
+    }
+  } catch { sb = null; }
+  if (!sb){ setState('unavailable', 'Google sign-in could not load. You can still chat as a guest.'); return; }
+
+  sb.auth.onAuthStateChange((event, session) => {
+    user = (session && session.user) || null;
+    if (user){
+      if (syncedFor !== user.id){
+        syncedFor = user.id;
+        setState('syncing', '');
+        syncNow().then(() => toast('Signed in. Your chats are synced.')).catch(() => {});
+      } else notify();
+    } else {
+      syncedFor = null;
+      if (state !== 'redirecting') setState('guest', '');
+    }
+  });
+  window.addEventListener('online', () => { if (user) scheduleFlush(); });
+})();
+
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 /* Usage counters (sirf is browser mein, chat ka text kabhi save nahi hota).
    Privacy consent band ho to kuch count nahi hota. */
@@ -1056,17 +1277,56 @@ function pageDocuments(){
 
 
 function pageAccount(){
-  panel.innerHTML=head('👤 Account','Login and cloud sync status.')+`
+  const cloud=window.__muzCloud;
+  const user=cloud?cloud.user:null;
+  const state=cloud?cloud.state:'unavailable';
+  const escEmail=user?esc(user.email||''):'';
+  const name=user&&user.user_metadata?esc(user.user_metadata.full_name||user.user_metadata.name||''):'';
+  let status='';
+  if(state==='loading')status='Checking sign-in status...';
+  else if(state==='redirecting')status='Opening Google sign-in...';
+  else if(state==='syncing')status='Syncing your chats...';
+  else if(state==='synced')status='✅ Chats synced'+(cloud.lastSync?' · Last synced '+new Date(cloud.lastSync).toLocaleTimeString():'');
+  else if(state==='error')status='⚠️ '+esc(cloud.lastError||'Cloud sync failed.');
+  else if(state==='unavailable')status='⚠️ '+esc(cloud?cloud.lastError:'Google sign-in could not load. You can still chat as a guest.');
+  else status=user?'Signed in.':'You are using MUZAMMIL AI as a guest. Your chats are saved only in this browser.';
+  panel.innerHTML=head('👤 Account','Google sign-in and cloud chat sync.')+`
   <div class="pcard"><h3 class="ph3">Account & Cloud Sync</h3>
-  <p class="note"><strong>Not connected yet.</strong> Google / email login and cloud sync of chat history across devices need an account service (for example Supabase or Firebase) configured by the website owner with its project keys. No fake login is shown.</p>
-  <p class="note">Right now your chats, memories and files are saved only in this browser on this device. Use the share link in a chat's options to send a chat to someone.</p>
-  <p class="note">Owner setup needed: create a Supabase project, enable Google + Email auth, add SUPABASE_URL and SUPABASE_ANON_KEY in Vercel environment variables, then connect the login here.</p>
+  <p class="note" id="accStatus">${status}</p>
+  ${user?`
+  <p class="note">Signed in${name?' as <strong>'+name+'</strong>':''}${escEmail?' ('+escEmail+')':''}.<br>
+  Your chats sync automatically to your account. Sign in with the same Google account on another phone or computer to see them there. Only you can access your chats.</p>
+  <div class="row wrap">
+    <button class="pbtn primary" id="accSync" ${state==='syncing'?'disabled':''}>🔄 Sync Now</button>
+    <button class="pbtn" id="accLogout">Sign Out</button>
+  </div>
+  <p class="note">Signing out keeps a copy of your chats in this browser. Use "Delete my account and data" below to erase them from this device as well.</p>`
+  :`
+  <p class="note">Sign in with Google to save your chat history in the cloud and continue your conversations on any phone or computer. Chats already in this browser will be added to your account when you sign in. No password is stored by MUZAMMIL AI.</p>
+  <div class="row wrap">
+    <button class="pbtn primary" id="accGoogle" ${(state==='loading'||state==='redirecting'||state==='unavailable')?'disabled':''}>Sign in with Google</button>
+  </div>
+  <p class="note">You can also keep using MUZAMMIL AI as a guest without signing in.</p>`}
   <div class="row wrap"><a class="pbtn" href="privacy.html">Privacy Policy</a><a class="pbtn" href="terms.html">Terms of Service</a></div></div>
   <div class="pcard"><h3 class="ph3">Delete my account and data</h3>
-  <p class="note">There is no server account yet, so this deletes all MUZAMMIL AI data stored in this browser (chats, memories, library, projects, settings).</p>
+  <p class="note">${user?'This permanently deletes your synced chats from the cloud, signs you out, and deletes all MUZAMMIL AI data in this browser. Your Google account itself is not deleted.':'This deletes all MUZAMMIL AI data stored in this browser (chats, memories, library, projects, settings).'}</p>
   <button class="pbtn" id="accDelete">🗑 Delete my account and data</button></div>`;
-  $('accDelete').onclick=async()=>{if(!(await askConfirm('Delete ALL MUZAMMIL AI data in this browser? This cannot be undone.')))return;Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY||k===THEME_KEY||k==='voice_lang').forEach(k=>localStorage.removeItem(k));chats=[];activeId=null;renderHistory();renderMessages();toast('All your data in this browser has been deleted.');openPage('home');};
+  if($('accGoogle'))$('accGoogle').onclick=()=>cloud&&cloud.signIn();
+  if($('accSync'))$('accSync').onclick=()=>cloud&&cloud.syncNow();
+  if($('accLogout'))$('accLogout').onclick=async()=>{if(cloud)await cloud.signOut();pageAccount();};
+  $('accDelete').onclick=async()=>{
+    if(!(await askConfirm(user?'Permanently delete your synced cloud chats AND all MUZAMMIL AI data in this browser? This cannot be undone.':'Delete ALL MUZAMMIL AI data in this browser? This cannot be undone.')))return;
+    if(user&&cloud){
+      try{await cloud.deleteCloudChats();}
+      catch(e){toast('Cloud chats could not be deleted: '+(e.message||e)+' Nothing was deleted. Please try again.');return;}
+    }
+    Object.keys(localStorage).filter(k=>k.startsWith('muz_')||k===STORE_KEY||k===THEME_KEY||k==='voice_lang').forEach(k=>localStorage.removeItem(k));
+    chats=[];activeId=null;renderHistory();renderMessages();
+    toast(user?'Your cloud chats and browser data have been deleted.':'All your data in this browser has been deleted.');
+    openPage('home');
+  };
 }
+window.__muzAccountRefresh=pageAccount;
 
 /* ---------- Settings ---------- */
 function pageSettings(){
@@ -1087,7 +1347,7 @@ function pageSettings(){
         ${s.pic?`<img class="thumb" style="width:84px;height:84px;border-radius:50%" src="${s.pic}">`:''}
         <label>Profile Picture</label><input type="file" id="stPic" accept="image/*">
         <label>Profile Name</label><input id="stName" class="pinput" value="${esc(s.name||'')}" placeholder="Your name">
-        <label>Email (saved only in this browser; no account is created)</label><input id="stEmail" class="pinput" type="email" value="${esc(s.email||'')}" placeholder="name@example.com">
+        <label>Email (saved only in this browser; Google sign-in is on the Account page)</label><input id="stEmail" class="pinput" type="email" value="${esc(s.email||'')}" placeholder="name@example.com">
         <button class="pbtn primary" id="stSaveProfile">💾 Save Profile</button>`;
       $('stPic').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{save({pic:String(r.result)});tabs.profile();};r.readAsDataURL(f);};
       $('stSaveProfile').onclick=()=>{save({name:$('stName').value,email:$('stEmail').value});toast('Profile saved.');};
@@ -1139,7 +1399,7 @@ function pageSettings(){
     },
     security(){
       body.innerHTML=`<h3 class="ph3">Security</h3>
-        <p class="note">Please note: there is currently no account or password system, so password changes and login sessions are not stored on a server. Data exists only in this browser — anyone using this device can view the chats.</p>
+        <p class="note">Google sign-in is available on the Account page; signed-in chats sync to your private cloud account. As a guest, data exists only in this browser — anyone using this device can view the chats. Signing out keeps a copy in this browser; use Delete my account and data on the Account page to erase it.</p>
         <div class="plist"><div class="prow"><div class="grow"><strong>This device session</strong>
         <small>${esc(navigator.platform||'')} · ${esc(navigator.language)} · Online: ${navigator.onLine?'✅':'❌'}</small></div>
         <button class="pbtn small" id="stLogout">Clear Data</button></div></div>`;
