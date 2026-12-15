@@ -41,6 +41,14 @@
     {
       "source": "/index.html",
       "destination": "/public/index.html"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/public/robots.txt"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/public/sitemap.xml"
     }
   ],
   "headers": [

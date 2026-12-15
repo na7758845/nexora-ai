@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://nexora-ai-alpha-olive.vercel.app/sitemap.xml
