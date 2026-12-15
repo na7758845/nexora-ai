@@ -1399,6 +1399,10 @@ pageImages=function(){
   <div class="pcard">
     <label style="font-size:18px;font-weight:700">What image do you want?</label>
     <textarea id="imPrompt" rows="4" style="font-size:18px;width:100%" placeholder="Example: a beautiful mosque at sunset"></textarea>
+    <label style="font-weight:700">Style</label>
+    <div class="row wrap" id="imStyles" style="gap:8px"></div>
+    <label style="font-weight:700">Size</label>
+    <div class="row wrap" id="imSizes" style="gap:8px"></div>
     <p class="note" id="imDailyNote"></p>
     <div class="row wrap" style="gap:10px">
       <button class="pbtn primary big" id="imGen" style="flex:1;min-height:56px;font-size:18px">✨ Create Image</button>
@@ -1421,6 +1425,10 @@ pageImages=function(){
   const saveImages=l=>store.set('muz_images',l.slice(0,80));
   function dailyNote(){$i('imDailyNote').textContent='Daily free limit: '+imgDailyRemaining()+' of 3 images/edits left today.';}
   dailyNote();
+  let selStyle='Realistic', selSize='1:1';
+  function chips(id,vals,get,set){const box=$i(id);vals.forEach(v=>{const b=document.createElement('button');b.className='pbtn chip'+(get()===v?' primary':'');b.textContent=v;b.onclick=()=>{set(v);box.querySelectorAll('button').forEach(x=>x.classList.toggle('primary',x.textContent===v));};box.appendChild(b);});}
+  chips('imStyles',['Realistic','Cartoon','3D','Islamic','Poster'],()=>selStyle,v=>selStyle=v);
+  chips('imSizes',['1:1','16:9','9:16'],()=>selSize,v=>selSize=v);
 
   function showResult(item){
     current=item;
@@ -1432,6 +1440,9 @@ pageImages=function(){
     const b=document.createElement('button');b.className='pbtn primary big';b.textContent='⬇ Download';
     b.onclick=async()=>{try{download('muzammil-ai-image.jpg',await(await fetch(item.url)).blob());}catch{window.open(item.url,'_blank');}};
     box.appendChild(b);
+    const s=document.createElement('button');s.className='pbtn big';s.textContent='💾 Save to Library';
+    s.onclick=()=>{window.addToLibrary({name:(item.prompt||'image').slice(0,40),type:'image',url:item.url,dataUrl:item.url.startsWith('data:')?item.url:undefined});toast('Saved to your Library.');};
+    box.appendChild(s);
   }
   function renderList(){
     const box=$i('imList');const list=images();
@@ -1461,7 +1472,7 @@ pageImages=function(){
     if(imgDailyRemaining()<1){$i('imStatus').textContent='❌ '+imgLimitMsg(false);toast(imgLimitMsg(false));dailyNote();return;}
     busy=true;
     $i('imGen').disabled=true;$i('imEdit').disabled=true;
-    $i('imStatus').textContent=reference?'⏳ Editing your photo — your face will stay the same...':'⏳ Creating your image...';
+    const t0=Date.now();const tick=()=>{$i('imStatus').innerHTML='<span class="typing"><i></i><i></i><i></i></span> '+(reference?'Editing your photo — your face will stay the same':'Creating your image')+'... '+Math.round((Date.now()-t0)/1000)+' sec';};tick();const timer=setInterval(tick,500);
     try{
       const refSmall=reference?await downscaleImage(reference,1024):'';
       const res=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -1477,13 +1488,13 @@ pageImages=function(){
     }catch(e){
       $i('imStatus').textContent=e.quota?'❌ '+imgQuotaMsg(false):
         '❌ '+(reference?'Your photo could not be edited. No unrelated image has been substituted. ':'The image could not be created. No substitute image has been given. ')+e.message;
-    }finally{busy=false;$i('imGen').disabled=false;$i('imEdit').disabled=false;dailyNote();}
+    }finally{clearInterval(timer);busy=false;$i('imGen').disabled=false;$i('imEdit').disabled=false;dailyNote();}
   }
 
   $i('imGen').onclick=()=>{
     const p=$i('imPrompt').value.trim();
     if(!p){toast('Please write what image you want first.');$i('imPrompt').focus();return;}
-    run(p,'');
+    run(p+', '+selStyle+' style, '+selSize+' aspect ratio','');
   };
   $i('imEdit').onclick=()=>{
     if(!myPhoto){toast('Please upload your photo first.');return;}
