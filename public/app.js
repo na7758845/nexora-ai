@@ -224,6 +224,23 @@ function activeChat() { return chats.find((c) => c.id === activeId) || null; }
       toast('You have been signed out. Your chats remain in this browser.');
     },
     syncNow(){ return syncNow().catch(() => {}); },
+    /* Global counts only (kind + optional user id, never chat words).
+       Anonymous inserts are allowed by the usage_stats insert policy. */
+    recordUsage(kind){
+      if (!sb || (kind !== 'chat' && kind !== 'image')) return;
+      try {
+        const row = { kind, user_id: user ? user.id : null };
+        Promise.resolve(sb.from('usage_stats').insert(row)).then(() => {}, () => {});
+      } catch { /* counting must never break chat/images */ }
+    },
+    /* Platform-wide totals for the owner Admin Dashboard (password-gated).
+       Returns null when not Google-signed-in. */
+    async ownerStats(){
+      if (!sb || !user) return null;
+      const { data, error } = await sb.rpc('owner_stats');
+      if (error) throw error;
+      return data;
+    },
     async deleteCloudChats(){
       if (!sb || !user) return;
       const { error } = await sb.from('chats').delete().eq('user_id', user.id);
@@ -324,6 +341,7 @@ window.__muzTrack=function(type,chars){
     const keys=Object.keys(u.days).sort();
     while(keys.length>62)delete u.days[keys.shift()];
     localStorage.setItem('muz_usage',JSON.stringify(u));
+    if((type==='chat'||type==='image')&&window.__muzCloud)window.__muzCloud.recordUsage(type);
   }catch{}
 };
 /* Error reports: sirf error ki line, chat ka content kabhi nahi. */
@@ -1708,7 +1726,8 @@ pageDocuments=function(){_pageDocuments();
 const _pageSettings=pageSettings;
 pageSettings=function(){_pageSettings();
   const msgs=chats.reduce((n,c)=>n+c.messages.length,0);
-  const bar=p3card(`<h3 class="ph3">📊 Usage</h3>
+  const bar=p3card(`<h3 class="ph3">📊 Your Usage (personal only)</h3>
+    <p class="note">These counts are only yours, from this browser. Platform-wide statistics are never shown here — they are owner-only.</p>
     <p class="note">${chats.length} chats · ${msgs} messages · ${store.get('muz_images',[]).length} images · ${store.get('muz_library',[]).length} library files · ${store.get('muz_projects',[]).length} projects · ${store.get('muz_assistants',[]).length} assistants</p>
     <h3 class="ph3">⌨️ Keyboard Shortcuts</h3>
     <p class="note">Ctrl+K — New Chat · Ctrl+/ — Search Chats · Enter — Send · Shift+Enter — New Line</p>
@@ -1816,6 +1835,7 @@ pageImages=function(){
       const data=await res.json().catch(()=>({}));
       if(!res.ok||!data.image){const e=new Error(data.error||'The image could not be created.');e.quota=isQuotaErr(data,e.message);throw e;}
       imgDailyAdd(1);dailyNote();
+      if(window.__muzTrack)window.__muzTrack('image',0);
       const url=await downscaleImage(data.image,1024);
       const item={id:uid(),url,prompt,model:'MUZAMMIL AI',date:Date.now(),kind:reference?'edited':'generated'};
       const list=images();list.unshift(item);saveImages(list);
@@ -1921,8 +1941,10 @@ async function pageAdmin(){
       <div class="row wrap"><span class="note">✅ Signed in as owner · Mode: <strong>${esc(server.mode||'')}</strong> · Server time: ${esc(server.serverTime||'')}</span>
       <button class="pbtn small" id="adminLogout">Logout</button>
       <button class="pbtn small" id="adminRefresh">↻ Refresh</button></div>
-      <p class="note" style="font-weight:700">⚠️ Please note: this is <u>this browser's data</u>. Data for all users will be available once accounts and a database are connected — currently each user's data stays in their own browser, not on the server.</p>
-      <h3 class="ph3">📊 Overview / Analytics</h3>
+      <h3 class="ph3">🌍 Platform Totals (all users, owner only)</h3>
+      <div id="adminGlobal"><p class="note">Loading platform totals...</p></div>
+      <p class="note" style="font-weight:700">⚠️ The detailed overview below is <u>this browser's data</u>. The platform totals above are counts only — chat content is never shown.</p>
+      <h3 class="ph3">📊 Overview / Analytics (this browser)</h3>
       <div class="admin-grid">
         ${card('👥','Registered Users (this browser)',s.registered,s.registered?'Local profile created':'No local profile created')}
         ${card('🟢','Active Users (this browser)',s.active,'Used today / this week')}
@@ -1962,6 +1984,27 @@ async function pageAdmin(){
       • The admin password lives in server environment variables, not in code or the browser. Tokens expire after 1 hour.</p>
       <h3 class="ph3">🛡️ Role-Based Access Control</h3>
       <p class="note">Roles: <strong>owner</strong> (this dashboard, via the server password) and <strong>user</strong> (chat and tools only). The admin API does not respond to the user role — without a valid password or token, the server returns 401.</p>`;
+    (async()=>{
+      const box=$('adminGlobal'); if(!box)return;
+      if(!(window.__muzCloud&&window.__muzCloud.user)){
+        box.innerHTML='<p class="note">Sign in with Google as the owner (Account page) to see platform totals for all users.</p>';
+        return;
+      }
+      try{
+        const g=await window.__muzCloud.ownerStats();
+        if(!g){box.innerHTML='<p class="note">Sign in with Google as the owner (Account page) to see platform totals for all users.</p>';return;}
+        const num=v=>Number(v||0).toLocaleString();
+        box.innerHTML='<div class="admin-grid">'
+          +card('👥','Registered Users (all)',num(g.users),'Google accounts')
+          +card('💬','Conversations (all)',num(g.chats),'Cloud-synced chats')
+          +card('✉️','Messages (all)',num(g.messages),'In cloud-synced chats')
+          +card('🖼️','Images Generated (all)',num(g.images),'Counted generations/edits')
+          +card('🤖','Chat Calls (all)',num(g.chat_calls),'Counted chat requests')
+          +'</div>';
+      }catch(e){
+        box.innerHTML='<p class="note">Platform totals could not load. Make sure you are signed in with Google as the owner and the database setup is complete. ('+esc(e.message||String(e))+')</p>';
+      }
+    })();
     $('adminLogout').onclick=()=>{removeAdminMenu();sessionStorage.removeItem('muz_admin_token');showLogin('You have been logged out.');};
     $('adminRefresh').onclick=()=>pageAdmin();
     $('adminSuspend').onclick=async()=>{
