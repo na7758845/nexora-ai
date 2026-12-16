@@ -741,7 +741,7 @@ function toggleReadAloudPause(id, mainBtn, pauseBtn) {
 }
 let promptMode = '';
 function buildPayload(chat){
-  const msgs = chat.messages.slice(-20).map(m=>({role:m.role,content:m.content,...(m.image?{image:m.image}:{})}));
+  const _recent = chat.messages.slice(-20); let _lastImg = -1; _recent.forEach((m,i)=>{ if(m.image) _lastImg=i; }); const msgs = _recent.map((m,i)=>({role:m.role,content:m.content,...(m.image&&i===_lastImg?{image:m.image}:{})}));
   const ins = [];
   try{
     const st=JSON.parse(localStorage.getItem('muz_settings')||'{}');
@@ -770,25 +770,35 @@ function downscaleImage(dataUrl, max) {
   return new Promise((resolve) => {
     const im = new Image();
     im.onload = () => {
-      const scale = Math.min(1, (max || 1024) / Math.max(im.width, im.height));
-      if (scale >= 1 && dataUrl.length < 900000) return resolve(dataUrl);
-      const c = document.createElement('canvas');
-      c.width = Math.round(im.width * scale); c.height = Math.round(im.height * scale);
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      resolve(c.toDataURL('image/jpeg', 0.85));
+      try {
+        let limit = max || 1024, quality = 0.82, out = dataUrl;
+        for (let i = 0; i < 4; i++) {
+          const scale = Math.min(1, limit / Math.max(im.width, im.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(im.width * scale)); c.height = Math.max(1, Math.round(im.height * scale));
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(im, 0, 0, c.width, c.height);
+          out = c.toDataURL('image/jpeg', quality);
+          if (out.length < 650000) break;
+          limit = Math.round(limit * 0.75); quality = Math.max(0.55, quality - 0.12);
+        }
+        resolve(out.length < dataUrl.length ? out : dataUrl);
+      } catch { resolve(dataUrl); }
     };
     im.onerror = () => resolve(dataUrl);
     im.src = dataUrl;
   });
 }
 function isImageCreate(t) {
-  const s = t.toLowerCase();
-  return /(tasveer|tasveir|image|photo|picture|drawing|poster|logo|تصویر|عکس)/.test(s) &&
-    /(banao|bana do|bana|create|generate|draw|make|design|بناؤ|بنا|بنادو)/.test(s);
+  const s = ' ' + String(t || '').toLowerCase().replace(/[^a-z\u0600-\u06FF0-9: ]+/g, ' ') + ' ';
+  const noun = /(tasveer|tasveir|taswir|tasver|image|img|photo|foto|picture|pic|pics|drawing|poster|logo|wallpaper|thumbnail|banner|dp|avatar|illustration|sketch|painting|تصویر|عکس|پوسٹر|لوگو)/.test(s);
+  const verb = /(bana|banao|banakr|banakar|banake|banado|bana do|bana dein|bana den|bnado|bna do|bnao|create|generate|draw|make|design|chahiye|chahie|dedo|de do|dikhao|بناؤ|بنا|بنادو|چاہیے)/.test(s);
+  return noun && verb;
 }
 function isImageEdit(t) {
-  const s = t.toLowerCase();
-  return /(background|پس منظر|lighting|roshni|kapde|kapray|clothes|garden|bagh|realistic|9:16|16:9|1:1|remove|hata|dusri version|doosri version|another version|variation|edit|change kar|badal|behtar kar|enhance|style badal|rang badal|sky|aasman)/.test(s);
+  const s = String(t || '').toLowerCase();
+  return /(background|پس منظر|lighting|roshni|kapde|kapray|clothes|garden|bagh|realistic|9:16|16:9|1:1|remove|hata|dusri version|doosri version|another version|variation|edit|change kar|badal|behtar kar|behtar banao|enhance|style badal|rang badal|sky|aasman|professional kar|professional bana|hd kar|saaf kar|clear kar|blur|filter|cartoon bana|3d bana|suit pehna|kapde badal)/.test(s);
 }
 function lastChatImage(chat) {
   for (let i = chat.messages.length - 1; i >= 0; i--) if (chat.messages[i].image) return chat.messages[i].image;
@@ -855,7 +865,7 @@ async function sendMessage() {
   const _ref0=attachedImage||(_chat0&&isImageEdit(text)?lastChatImage(_chat0):'');
   if((isImageCreate(text)||(_ref0&&isImageEdit(text)))&&!requireSignIn('images'))return;
   if (window.__muzTrack) window.__muzTrack('chat', text.length);
-  const img = attachedImage; attachedImage = ''; const pdf = attachedPdf; attachedPdf=''; if (els.preview) { els.preview.innerHTML=''; els.preview.classList.add('hidden'); }
+  let img = attachedImage; attachedImage = ''; if (img) img = await downscaleImage(img, 1024); const pdf = attachedPdf; attachedPdf=''; if (els.preview) { els.preview.innerHTML=''; els.preview.classList.add('hidden'); }
   els.input.value = '';
   autoGrow();
 
@@ -891,16 +901,26 @@ async function sendMessage() {
   let reply = '';
 
   try {
-    const res = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: buildPayload(chat), voice: voiceMode, pdf: pdf||undefined }),
-      signal: aborter.signal,
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || 'No response from the server.');
+    let res = null, lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: buildPayload(chat), voice: voiceMode, pdf: pdf||undefined }),
+          signal: aborter.signal,
+        });
+        if (res.ok) break;
+        const data = await res.json().catch(() => ({}));
+        lastErr = new Error(data.error || 'No response from the server.');
+        if (res.status < 500) break; /* client error: retry se faida nahi */
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+        lastErr = e; res = null;
+      }
+      if (attempt === 0) await new Promise(r => setTimeout(r, 1200));
     }
+    if (!res || !res.ok) throw lastErr || new Error('No response from the server.');
     spokenUpTo = 0;
     if (voiceMode) { const s = $('callStatus'); if (s) s.textContent = 'Thinking...'; }
     const reader = res.body.getReader();
@@ -941,7 +961,7 @@ async function sendMessage() {
     if (err.name === 'AbortError') {
       reply = reply.trim() ? reply + '\n\n*(Stopped)*' : '*(Stopped)*';
     } else {
-      reply = 'Sorry, something went wrong: ' + err.message;
+      reply = /failed to fetch|network|load failed/i.test(err.message||'') ? (/[\u0600-\u06FF]|\b(kya|hai|mujhe|mhuje|bhai|tasveer|pic|photo)\b/i.test(text) ? 'Maafi bhai, internet/server se rabta nahi ho saka. Photo chhoti kar di hai, ek dafa dobara bhejo.' : 'Sorry, could not reach the server. Please check your internet and send again.') : 'Sorry, something went wrong: ' + err.message;
     }
   } finally {
     aborter = null;
@@ -1080,7 +1100,7 @@ if (els.plus && els.file) {
     if (!f) return;
     if (f.type.startsWith('image/')) {
       const r = new FileReader();
-      r.onload = () => { attachedImage = String(r.result || ''); els.preview.innerHTML = '<img alt="Photo" src="' + attachedImage + '">'; els.preview.classList.remove('hidden'); els.input.focus(); };
+      r.onload = async () => { attachedImage = await downscaleImage(String(r.result || ''), 1024); els.preview.innerHTML = '<img alt="Photo" src="' + attachedImage + '">'; els.preview.classList.remove('hidden'); els.input.focus(); }; r.onerror = () => toast('Photo nahi khuli. Dobara try karo. / Could not read this photo. Please try again.');
       r.readAsDataURL(f);
     } else if (/\.(txt|md|csv)$/i.test(f.name) || f.type.startsWith('text/')) {
       f.text().then(t=>{ els.input.value = (els.input.value+'\n\n[File: '+f.name+']\n'+t.slice(0,6000)).trim(); autoGrow(); els.input.focus(); if(window.addToLibrary) window.addToLibrary({name:f.name,type:'document',content:t.slice(0,200000)}); });
