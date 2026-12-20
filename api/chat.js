@@ -1,17 +1,50 @@
 'use strict';
 /* Vercel serverless version of the MUZAMMIL AI chat API (same behaviour as server.js). */
 /* Accept the key under common spellings too (e.g. Gemini_API_key), not only GEMINI_API_KEY. */
-function envKey() {
+function envKeys() {
+  const slots = ['', '2', '3', '4'];
+  const found = {};
+  let openaiKey = '';
   for (const name of Object.keys(process.env)) {
     const normalized = name.replace(/[^a-z0-9]/gi, '').toUpperCase();
-    if (normalized === 'GEMINIAPIKEY' || normalized === 'OPENAIAPIKEY') {
-      const value = (process.env[name] || '').trim();
-      if (value) return value;
+    for (const slot of slots) {
+      if (normalized === 'GEMINIAPIKEY' + slot) {
+        const value = (process.env[name] || '').trim();
+        if (value && !found[slot]) found[slot] = value;
+      }
     }
+    if (normalized === 'OPENAIAPIKEY' && !openaiKey) openaiKey = (process.env[name] || '').trim();
   }
-  return '';
+  const keys = [];
+  for (const slot of slots) {
+    if (found[slot] && !keys.includes(found[slot])) keys.push(found[slot]);
+  }
+  if (!keys.length && openaiKey) keys.push(openaiKey);
+  return keys;
 }
-const API_KEY = envKey();
+const API_KEYS = envKeys();
+const API_KEY = API_KEYS[0] || '';
+function isQuota(status, msg) {
+  return status === 429 || /quota|rate.?limit|resource_exhausted/i.test(String(msg || ''));
+}
+function redact(text) {
+  let out = String(text || '');
+  for (const k of API_KEYS) out = out.split(k).join('[redacted]');
+  return out;
+}
+/* POST generateContent trying each key on quota. Returns {r, data, quota}. */
+async function generateWithKeys(payload) {
+  let r = null, data = {};
+  for (let i = 0; i < API_KEYS.length; i++) {
+    r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEYS[i] }, body: JSON.stringify(payload) });
+    data = await r.json().catch(() => ({}));
+    if (r.ok) return { r, data, quota: false };
+    const msg = (data.error && data.error.message) || JSON.stringify(data);
+    if (isQuota(r.status, msg) && i < API_KEYS.length - 1) continue;
+    return { r, data, quota: isQuota(r.status, msg) };
+  }
+  return { r, data, quota: false };
+}
 const MODEL = (process.env.GEMINI_MODEL || process.env.OPENAI_MODEL || 'gemini-3.5-flash-lite').trim();
 const BASE_URL = (process.env.OPENAI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, '');
 const SYSTEM_PROMPT =
@@ -129,11 +162,10 @@ function demoReply(messages) {
 async function transcribe(req,res,body){
   const audio=body&&body.audio,mime=(body&&body.mime)||'audio/webm';
   if(!audio)return res.status(400).json({error:'No audio was received.'});
-  if(!API_KEY)return res.status(500).json({error:'The API key is not configured.'});
+  if(!API_KEYS.length)return res.status(500).json({error:'The API key is not configured.'});
   try{
-    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':API_KEY},body:JSON.stringify({contents:[{parts:[{text:'Transcribe this audio exactly in the language spoken, preserving its script: Urdu speech = Urdu script (never Hindi/Devanagari), Hindi speech = Devanagari, English speech = English, any other language = that same language and script. Reply with only the transcription.'},{inline_data:{mime_type:mime,data:audio}}]}],generationConfig:{temperature:0}})});
-    const data=await r.json().catch(()=>({}));
-    if(!r.ok){console.error('transcribe',r.status,JSON.stringify(data).slice(0,300));return res.status(502).json({error:'Could not understand the audio. Please try again.'});}
+    const {r,data}=await generateWithKeys({contents:[{parts:[{text:'Transcribe this audio exactly in the language spoken, preserving its script: Urdu speech = Urdu script (never Hindi/Devanagari), Hindi speech = Devanagari, English speech = English, any other language = that same language and script. Reply with only the transcription.'},{inline_data:{mime_type:mime,data:audio}}]}],generationConfig:{temperature:0}});
+    if(!r.ok){console.error('transcribe',r.status,redact(JSON.stringify(data).slice(0,300)));return res.status(502).json({error:'Could not understand the audio. Please try again.'});}
     const parts=(((data.candidates||[])[0]||{}).content||{}).parts||[]; const text=parts.map(p=>p.text||'').join('').trim();
     return res.status(200).json({text});
   }catch(e){return res.status(502).json({error:'Could not understand the audio. Please try again.'});}
@@ -152,9 +184,8 @@ async function groundedOrPdf(req,res,body,messages){
   if(body.pdf&&typeof body.pdf==='string'){const m=body.pdf.match(/^data:application\/pdf;base64,(.+)$/);if(!m||m[1].length>14000000){res.write('data: '+JSON.stringify({error:'PDF is invalid or too large (max about 10 MB).'})+'\n\n');return;}parts.push({inline_data:{mime_type:'application/pdf',data:m[1]}});}
   const payload={systemInstruction:{parts:[{text:SYSTEM_PROMPT+languageDirective(messages)+nowInfo()+' You have web search for current/social-media/news questions: use it, give the real latest information with sources, stories and context. Never say you do not know current events without searching.'}]},contents:[...hist,{role:'user',parts}]};
   if(body.search)payload.tools=[{google_search:{}}];
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':API_KEY},body:JSON.stringify(payload)});
-  const data=await r.json().catch(()=>({}));
-  if(!r.ok){console.error('grounded',r.status,JSON.stringify(data).slice(0,300));if(body.search&&!body.pdf){delete payload.tools;const r2=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':API_KEY},body:JSON.stringify(payload)});const d2=await r2.json().catch(()=>({}));const c2=(d2.candidates||[])[0]||{};const t2=((c2.content||{}).parts||[]).map(p=>p.text||'').join('');if(t2){res.write('data: '+JSON.stringify({delta:t2})+'\n\n');return;}}res.write('data: '+JSON.stringify({error:'Could not get a response right now. Please try again.'})+'\n\n');return;}
+  const {r,data,quota}=await generateWithKeys(payload);
+  if(!r.ok){console.error('grounded',r.status,redact(JSON.stringify(data).slice(0,300)));if(body.search&&!body.pdf&&!quota){delete payload.tools;const second=await generateWithKeys(payload);const d2=second.data;const c2=(d2.candidates||[])[0]||{};const t2=((c2.content||{}).parts||[]).map(p=>p.text||'').join('');if(t2){res.write('data: '+JSON.stringify({delta:t2})+'\n\n');return;}}res.write('data: '+JSON.stringify({error:quota?'Today\'s free limit is finished, please try again tomorrow.':'Could not get a response right now. Please try again.'})+'\n\n');return;}
   const cand=(data.candidates||[])[0]||{};const text=((cand.content||{}).parts||[]).map(p=>p.text||'').join('');
   if(text)res.write('data: '+JSON.stringify({delta:text})+'\n\n');
   const chunks=((cand.groundingMetadata||{}).groundingChunks)||[];const sources=chunks.map(c=>c.web&&{title:c.web.title||c.web.uri,uri:c.web.uri}).filter(Boolean);
@@ -193,21 +224,30 @@ module.exports = async (req, res) => {
     } else if (body && (body.pdf || CURRENT_RE.test(_lt))) { body.search=true;
       await groundedOrPdf(req,res,body,messages);
     } else {
-      const upstream = await fetch(BASE_URL + '/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + API_KEY },
-        body: JSON.stringify({
-          model: MODEL,
-          stream: true,
-          temperature: 0.7,
-          reasoning_effort: 'low',
-          messages: [{ role: 'system', content: SYSTEM_PROMPT + languageDirective(messages) + nowInfo() + ' Answer questions about history, stories, incidents, Islam, science, social media and general knowledge fully and accurately from your knowledge.' + (body && body.voice ? ' This is a voice call: keep replies very brief, only 1-2 sentences, and respond quickly. Speak in exactly the same language as the user spoke, following the LANGUAGE LOCK above.' : '') }, ...messages],
-        }),
-      });
+      let upstream = null;
+      let upstreamDetail = '';
+      let upstreamQuota = false;
+      for (let i = 0; i < API_KEYS.length; i++) {
+        upstream = await fetch(BASE_URL + '/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + API_KEYS[i] },
+          body: JSON.stringify({
+            model: MODEL,
+            stream: true,
+            temperature: 0.7,
+            reasoning_effort: 'low',
+            messages: [{ role: 'system', content: SYSTEM_PROMPT + languageDirective(messages) + nowInfo() + ' Answer questions about history, stories, incidents, Islam, science, social media and general knowledge fully and accurately from your knowledge.' + (body && body.voice ? ' This is a voice call: keep replies very brief, only 1-2 sentences, and respond quickly. Speak in exactly the same language as the user spoke, following the LANGUAGE LOCK above.' : '') }, ...messages],
+          }),
+        });
+        if (upstream.ok && upstream.body) break;
+        upstreamDetail = await upstream.text().catch(() => '');
+        upstreamQuota = isQuota(upstream.status, upstreamDetail);
+        if (upstreamQuota && i < API_KEYS.length - 1) continue;
+        break;
+      }
       if (!upstream.ok || !upstream.body) {
-        const detail = await upstream.text().catch(() => '');
-        console.error('AI provider error', upstream.status, detail.slice(0, 300));
-        res.write('data: ' + JSON.stringify({ error: 'No response from the AI service. Please check the API key.' }) + '\n\n');
+        console.error('AI provider error', upstream.status, redact(upstreamDetail.slice(0, 300)));
+        res.write('data: ' + JSON.stringify({ error: upstreamQuota ? 'Today\'s free limit is finished, please try again tomorrow.' : 'No response from the AI service. Please try again.' }) + '\n\n');
       } else {
         const reader = upstream.body.getReader();
         const decoder = new TextDecoder();

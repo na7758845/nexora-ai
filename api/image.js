@@ -1,18 +1,36 @@
 'use strict';
 /* MUZAMMIL AI image generation/editing via Gemini image model.
    Reference image => real image-to-image edit (same person/photo preserved by model).
-   Never returns an unrelated image on failure: caller gets a clear error. */
-function envKey() {
+   Never returns an unrelated image on failure: caller gets a clear error.
+   Multiple keys: GEMINI_API_KEY, GEMINI_API_KEY_2, _3, _4 (common spellings too).
+   On quota (429) the next key is tried. Keys are never logged. */
+function envKeys() {
+  const slots = ['', '2', '3', '4'];
+  const found = {};
   for (const name of Object.keys(process.env)) {
     const normalized = name.replace(/[^a-z0-9]/gi, '').toUpperCase();
-    if (normalized === 'GEMINIAPIKEY') {
-      const value = (process.env[name] || '').trim();
-      if (value) return value;
+    for (const slot of slots) {
+      if (normalized === 'GEMINIAPIKEY' + slot) {
+        const value = (process.env[name] || '').trim();
+        if (value && !found[slot]) found[slot] = value;
+      }
     }
   }
-  return '';
+  const keys = [];
+  for (const slot of slots) {
+    if (found[slot] && !keys.includes(found[slot])) keys.push(found[slot]);
+  }
+  return keys;
 }
-const API_KEY = envKey();
+const API_KEYS = envKeys();
+function isQuota(status, msg) {
+  return status === 429 || /quota|rate.?limit|resource_exhausted/i.test(String(msg || ''));
+}
+function redact(text) {
+  let out = String(text || '');
+  for (const k of API_KEYS) out = out.split(k).join('[redacted]');
+  return out;
+}
 const IMAGE_MODEL = (process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image').trim();
 
 const _rl=new Map();function rateLimited(req,limit){const ip=String((req.headers&&req.headers['x-forwarded-for'])||(req.socket&&req.socket.remoteAddress)||'unknown').split(',')[0].trim();const now=Date.now();const arr=(_rl.get(ip)||[]).filter(t=>now-t<60000);arr.push(now);_rl.set(ip,arr);return arr.length>limit;}
@@ -34,7 +52,7 @@ module.exports = async (req, res) => {
   if(rateLimited(req,10))return res.status(429).json({error:'Too many image requests. Please wait a minute.'});
   if(/\b(child sexual|csam|nude child)\b/i.test(prompt))return res.status(400).json({error:'I cannot create that image.'});
   if (!prompt) return res.status(400).json({ error: 'Please enter an image description (prompt).' });
-  if (!API_KEY) return res.status(503).json({ error: 'The image service is not configured on the server. / Tasveer wali service abhi set nahi hai.', code: 'no_key' });
+  if (!API_KEYS.length) return res.status(503).json({ error: 'The image service is not configured on the server. / Tasveer wali service abhi set nahi hai.', code: 'no_key' });
 
   const parts = [];
   let instruction = prompt;
@@ -53,29 +71,41 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 110000);
-    const r = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + IMAGE_MODEL + ':generateContent',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
-        }),
-        signal: ctrl.signal,
-      }
-    ).finally(() => clearTimeout(timer));
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      const msg = (data.error && data.error.message) || ('HTTP ' + r.status);
-      console.error('image', r.status, String(msg).slice(0, 300));
-      const quota = r.status === 429 || /quota|rate/i.test(msg);
+    let data = null;
+    let lastStatus = 0;
+    let lastMsg = '';
+    for (let i = 0; i < API_KEYS.length; i++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 110000);
+      let r;
+      try {
+        r = await fetch(
+          'https://generativelanguage.googleapis.com/v1beta/models/' + IMAGE_MODEL + ':generateContent',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEYS[i] },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseModalities: ['IMAGE', 'TEXT'] },
+            }),
+            signal: ctrl.signal,
+          }
+        );
+      } finally { clearTimeout(timer); }
+      data = await r.json().catch(() => ({}));
+      if (r.ok) { lastStatus = 0; break; }
+      lastStatus = r.status;
+      lastMsg = (data.error && data.error.message) || ('HTTP ' + r.status);
+      console.error('image', r.status, redact(String(lastMsg).slice(0, 300)));
+      if (isQuota(r.status, lastMsg) && i < API_KEYS.length - 1) continue;
+      break;
+    }
+    if (lastStatus) {
+      const quota = isQuota(lastStatus, lastMsg);
       return res.status(502).json({
         error: quota
           ? 'Today\'s free limit is finished, please try again tomorrow.'
-          : 'The image could not be created: ' + String(msg).slice(0, 200),
+          : 'The image could not be created: ' + redact(String(lastMsg).slice(0, 200)),
         code: quota ? 'quota' : 'provider',
       });
     }
