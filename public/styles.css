@@ -604,3 +604,9 @@ button:active{transform:scale(.97)}
 textarea{font-size:16px!important;line-height:1.5}
 ::-webkit-scrollbar{width:6px;height:6px}
 ::-webkit-scrollbar-thumb{background:#3a3a42;border-radius:99px}
+/* v71 composer fit */
+.composer{max-width:100%!important;box-sizing:border-box!important}
+.composer textarea{min-width:0!important;flex:1 1 auto!important}
+#plusBtn,#micBtn,#sendBtn,#voiceBtn,#stopBtn{flex:0 0 auto!important}
+#sendBtn{display:flex!important;align-items:center;justify-content:center;width:46px!important;height:46px!important}
+@media(max-width:480px){#plusBtn{padding:0 8px!important}#micBtn{width:38px!important}#voiceBtn{width:42px!important;height:42px!important}}
