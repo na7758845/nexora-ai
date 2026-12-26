@@ -863,7 +863,7 @@ async function sendMessage() {
   /* Image generation/editing is a signed-in feature; plain chat stays free. */
   const _chat0=activeChat();
   const _ref0=attachedImage||(_chat0&&isImageEdit(text)?lastChatImage(_chat0):'');
-  if((isImageCreate(text)||(_ref0&&isImageEdit(text)))&&!requireSignIn('images'))return;
+  /* image generation removed */
   if (window.__muzTrack) window.__muzTrack('chat', text.length);
   let img = attachedImage; attachedImage = ''; if (img) img = await downscaleImage(img, 1024); const pdf = attachedPdf; attachedPdf=''; if (els.preview) { els.preview.innerHTML=''; els.preview.classList.add('hidden'); }
   els.input.value = '';
@@ -884,7 +884,7 @@ async function sendMessage() {
   els.messages.appendChild(wrap);
   scrollBottom();
   const refImg = img || (isImageEdit(text) ? lastChatImage(chat) : '');
-  if (isImageCreate(text) || (refImg && isImageEdit(text))) {
+  if (false) {
     setBusy(true);
     try {
       const refSmall = refImg ? await downscaleImage(refImg, 1024) : '';
