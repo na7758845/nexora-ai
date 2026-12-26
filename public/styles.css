@@ -595,3 +595,12 @@ body.light .search-box input{background:#fff!important;border-color:#ddd4c0!impo
 .msg-actions button{min-height:36px;touch-action:manipulation}
 .msg-actions button.read-aloud-btn.speaking{color:#c9a45c!important;border-color:#c9a45c!important}
 body.light .msg-actions button.read-aloud-btn.speaking{color:#8a6d2f!important;border-color:#8a6d2f!important}
+
+/* v68 professional polish */
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.1px}
+.msg,.message{line-height:1.75;font-size:16px}
+button{transition:all .18s ease}
+button:active{transform:scale(.97)}
+textarea{font-size:16px!important;line-height:1.5}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:#3a3a42;border-radius:99px}
