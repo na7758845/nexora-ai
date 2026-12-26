@@ -610,3 +610,5 @@ textarea{font-size:16px!important;line-height:1.5}
 #plusBtn,#micBtn,#sendBtn,#voiceBtn,#stopBtn{flex:0 0 auto!important}
 #sendBtn{display:flex!important;align-items:center;justify-content:center;width:46px!important;height:46px!important}
 @media(max-width:480px){#plusBtn{padding:0 8px!important}#micBtn{width:38px!important}#voiceBtn{width:42px!important;height:42px!important}}
+/* v73 explore clean */
+#exSearch,#exCat,#exCreate{display:none!important}

@@ -1870,7 +1870,7 @@ pageRemote=function(){_pageRemote();
 const _pageExplore=pageExplore;
 pageExplore=function(){_pageExplore();
   const recent=store.get('muz_recent_assistants',[]);
-  if(recent.length){const bar=p3card('<h3 class="ph3">🕐 Recently Used</h3><p class="note">'+recent.map(esc).join(' · ')+'</p>');
+  if(false){const bar=p3card('<h3 class="ph3">🕐 Recently Used</h3><p class="note">'+recent.map(esc).join(' · ')+'</p>');
     panel.insertBefore(bar,panel.children[2]||null);}
   const decorate=()=>{panel.querySelectorAll('#exGrid .card').forEach(cardEl=>{
     if(cardEl.dataset.p3)return;cardEl.dataset.p3='1';
